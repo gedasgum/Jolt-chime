@@ -5,6 +5,82 @@ import { GoogleGenAI } from '@google/genai';
 
 export class EditValidationError extends Error {}
 
+const TRANSIENT_STATUS_CODES = new Set([429, 500, 502, 503, 504]);
+
+function getErrorStatus(err) {
+  return err?.status ?? err?.statusCode ?? err?.cause?.statusCode;
+}
+
+export function isTransientApiError(err) {
+  return TRANSIENT_STATUS_CODES.has(getErrorStatus(err));
+}
+
+export function getRetryDelayMs(err, fallbackMs = 5000) {
+  const rawHeader =
+    err?.headers?.get?.('retry-after') ?? err?.rawResponse?.headers?.get?.('retry-after');
+  const parsedSec = Number(rawHeader);
+  if (Number.isFinite(parsedSec) && parsedSec > 0) {
+    return Math.max(2000, Math.min(35000, Math.round(parsedSec * 1000)));
+  }
+  return fallbackMs;
+}
+
+function defaultSleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export async function createInteractionWithFallback({
+  createCall,
+  models,
+  maxTransientRetriesPerModel = 2,
+  sleep = defaultSleep,
+}) {
+  const uniqueModels = Array.from(new Set(models.filter(Boolean)));
+  if (uniqueModels.length === 0) {
+    throw new Error('No candidate models configured');
+  }
+
+  let lastError = null;
+
+  for (let mIdx = 0; mIdx < uniqueModels.length; mIdx += 1) {
+    const model = uniqueModels[mIdx];
+    const hasNextModel = mIdx < uniqueModels.length - 1;
+
+    for (let attempt = 1; attempt <= maxTransientRetriesPerModel; attempt += 1) {
+      try {
+        const interaction = await createCall(model);
+        return { interaction, model };
+      } catch (err) {
+        lastError = err;
+        const status = getErrorStatus(err);
+
+        if (status === 404 && hasNextModel) {
+          console.warn(`Model ${model} unavailable (404); falling back to next model...`);
+          break;
+        }
+
+        if (!isTransientApiError(err)) {
+          throw err;
+        }
+
+        if (attempt < maxTransientRetriesPerModel) {
+          const delayMs = getRetryDelayMs(err, attempt * 5000);
+          console.warn(
+            `Model ${model} returned ${status} (attempt ${attempt}/${maxTransientRetriesPerModel}); retrying in ${delayMs}ms...`,
+          );
+          await sleep(delayMs);
+        } else if (hasNextModel) {
+          console.warn(
+            `Model ${model} stayed busy (${status}); falling back to next model...`,
+          );
+        }
+      }
+    }
+  }
+
+  throw lastError;
+}
+
 function parseArgs(argv) {
   const args = {};
   for (let i = 0; i < argv.length; i += 1) {
@@ -192,6 +268,7 @@ async function main() {
   };
 
   const ai = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
+  const candidateModels = [config.model, ...(config.fallbackModels || [])];
   const maxAttempts = 2;
   let lastRetryReason = null;
   let proposal = null;
@@ -203,26 +280,31 @@ async function main() {
         ? basePrompt
         : `${basePrompt}\n\n## Retry Feedback (Previous attempt failed validation)\nFix this error and return valid JSON with exact unique \`target\` substrings:\n${lastRetryReason}`;
 
-    const interaction = await ai.interactions.create({
-      model: config.model,
-      system_instruction: systemInstruction,
-      input: [
-        {
-          type: 'user_input',
-          content: [
-            { type: 'text', text: promptWithFeedback },
-            { type: 'image', data: desktopB64, mime_type: 'image/png' },
-            { type: 'image', data: mobileB64, mime_type: 'image/png' },
+    const { interaction, model: usedModel } = await createInteractionWithFallback({
+      models: candidateModels,
+      createCall: (model) =>
+        ai.interactions.create({
+          model,
+          system_instruction: systemInstruction,
+          input: [
+            {
+              type: 'user_input',
+              content: [
+                { type: 'text', text: promptWithFeedback },
+                { type: 'image', data: desktopB64, mime_type: 'image/png' },
+                { type: 'image', data: mobileB64, mime_type: 'image/png' },
+              ],
+            },
           ],
-        },
-      ],
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema,
-      },
-      store: false,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema,
+          },
+          store: false,
+        }),
     });
+    console.log(`Using model: ${usedModel}`);
 
     try {
       if (!interaction.output_text) {

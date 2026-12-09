@@ -1,5 +1,6 @@
 {
   "model": "gemini-4-hydrogen",
+  "fallbackModels": ["gemini-3.8-flash", "gemini-3.5-flash-lite"],
   "url": "http://127.0.0.1:4173",
   "buildCommand": "npm run build",
   "testCommand": "npm test",

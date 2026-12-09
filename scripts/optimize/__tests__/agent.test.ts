@@ -2,7 +2,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { EditValidationError, parseJsonResponse, stageEdits } from '../agent.mjs';
+import {
+  EditValidationError,
+  createInteractionWithFallback,
+  parseJsonResponse,
+  stageEdits,
+} from '../agent.mjs';
 
 const TEST_CONFIG = {
   maxFilesPerPr: 3,
@@ -90,5 +95,77 @@ describe('optimizer agent helpers', () => {
         TEST_CONFIG,
       ),
     ).toThrow(EditValidationError);
+  });
+
+  it('retries transient 503 with retry-after delay and succeeds', async () => {
+    const delays: number[] = [];
+    let calls = 0;
+
+    const result = await createInteractionWithFallback({
+      models: ['gemini-4-hydrogen', 'gemini-3.8-flash'],
+      sleep: async (ms: number) => {
+        delays.push(ms);
+      },
+      createCall: async (model: string) => {
+        calls += 1;
+        if (calls === 1) {
+          throw {
+            status: 503,
+            headers: new Headers({ 'retry-after': '30' }),
+          };
+        }
+        return { output_text: `ok:${model}` };
+      },
+    });
+
+    expect(calls).toBe(2);
+    expect(delays).toEqual([30000]);
+    expect(result).toEqual({
+      model: 'gemini-4-hydrogen',
+      interaction: { output_text: 'ok:gemini-4-hydrogen' },
+    });
+  });
+
+  it('falls back to gemini-3.8-flash when gemini-4-hydrogen stays 503', async () => {
+    const attemptedModels: string[] = [];
+
+    const result = await createInteractionWithFallback({
+      models: ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'],
+      sleep: async () => {},
+      createCall: async (model: string) => {
+        attemptedModels.push(model);
+        if (model === 'gemini-4-hydrogen') {
+          throw { status: 503 };
+        }
+        return { output_text: `ok:${model}` };
+      },
+    });
+
+    expect(attemptedModels).toEqual([
+      'gemini-4-hydrogen',
+      'gemini-4-hydrogen',
+      'gemini-3.8-flash',
+    ]);
+    expect(result).toEqual({
+      model: 'gemini-3.8-flash',
+      interaction: { output_text: 'ok:gemini-3.8-flash' },
+    });
+  });
+
+  it('fails fast on 400 BadRequest without retrying or falling back', async () => {
+    let calls = 0;
+
+    await expect(
+      createInteractionWithFallback({
+        models: ['gemini-4-hydrogen', 'gemini-3.8-flash'],
+        sleep: async () => {},
+        createCall: async () => {
+          calls += 1;
+          throw { status: 400, message: 'Bad request' };
+        },
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+
+    expect(calls).toBe(1);
   });
 });
