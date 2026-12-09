@@ -94,7 +94,7 @@
             class="pill-btn"
             type="button"
             aria-pressed="true"
-            title="Toggle audio synth"
+            title="Toggle musical notes (Shortcut: M)"
           >
             <svg id="audio-icon-on" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
@@ -106,7 +106,7 @@
               <line x1="23" y1="9" x2="17" y2="15" />
               <line x1="17" y1="9" x2="23" y2="15" />
             </svg>
-            <span id="audio-label">Audio On</span>
+            <span id="audio-label">Notes On</span>
           </button>
         </div>
       </header>
@@ -129,7 +129,7 @@
 
         <div class="drawer-footer">
           <p class="controls-hint">
-            Left-click: Spawn / Grab · Right-drag: Orbit · Scroll: Zoom · Space: Quick Drop · [ / ]: Switch Course
+            Left-click: Spawn / Grab · Scroll: Zoom · Space: Quick Drop · M: Notes On/Off · [ / ]: Switch Course
           </p>
         </div>
       </aside>
@@ -166,6 +166,7 @@
             <option value="lydian">Lydian</option>
             <option value="hirajoshi">Hirajoshi</option>
             <option value="minor">Minor</option>
+            <option value="off">Off (No Notes)</option>
           </select>
         </label>
 

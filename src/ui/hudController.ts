@@ -45,6 +45,8 @@ export class HudController {
   private activeTool: ToolMode = 'spawn';
   private drawerOpen = true;
   private autoRain = false;
+  private notesEnabled = true;
+  private lastMusicalScale: ScaleId = 'pentatonic';
 
   constructor(world: WorldController, synth: SynthEngine) {
     this.world = world;
@@ -96,9 +98,30 @@ export class HudController {
     void this.synth.unlock();
     const preset = this.world.loadCourse(id);
     this.courseSelect.value = preset.id;
-    this.scaleSelect.value = preset.defaultScale;
+    this.lastMusicalScale = preset.defaultScale;
+    this.scaleSelect.value = this.notesEnabled ? preset.defaultScale : 'off';
     this.gravitySlider.value = String(preset.defaultGravity);
     this.gravityValue.textContent = preset.defaultGravity.toFixed(1);
+  }
+
+  private setNotesEnabled(enabled: boolean): void {
+    this.notesEnabled = enabled;
+    this.world.setNotesEnabled(enabled);
+    this.audioToggleBtn.setAttribute('aria-pressed', String(enabled));
+    this.audioIconOn.classList.toggle('is-hidden', !enabled);
+    this.audioIconOff.classList.toggle('is-hidden', enabled);
+    this.audioLabelEl.textContent = enabled ? 'Notes On' : 'Notes Off';
+    this.scaleSelect.value = enabled ? this.lastMusicalScale : 'off';
+
+    if (!enabled) {
+      this.noteReadoutEl.textContent = 'OFF';
+      this.noteDotEl.style.background = '#64748B';
+      this.noteDotEl.style.boxShadow = 'none';
+    } else if (this.noteReadoutEl.textContent === 'OFF') {
+      this.noteReadoutEl.textContent = '--';
+      this.noteDotEl.style.background = '#22C55E';
+      this.noteDotEl.style.boxShadow = '0 0 8px #22C55E';
+    }
   }
 
   private renderItemMenu(): void {
@@ -181,13 +204,11 @@ export class HudController {
     });
 
     this.audioToggleBtn.addEventListener('click', async () => {
-      await this.synth.unlock();
-      const nextMuted = !this.synth.isMuted();
-      this.synth.setMuted(nextMuted);
-      this.audioToggleBtn.setAttribute('aria-pressed', String(!nextMuted));
-      this.audioIconOn.classList.toggle('is-hidden', nextMuted);
-      this.audioIconOff.classList.toggle('is-hidden', !nextMuted);
-      this.audioLabelEl.textContent = nextMuted ? 'Muted' : 'Audio On';
+      const nextEnabled = !this.notesEnabled;
+      if (nextEnabled) {
+        await this.synth.unlock();
+      }
+      this.setNotesEnabled(nextEnabled);
     });
 
     this.courseSelect.addEventListener('change', () => {
@@ -195,8 +216,16 @@ export class HudController {
     });
 
     this.scaleSelect.addEventListener('change', () => {
+      if (this.scaleSelect.value === 'off') {
+        this.setNotesEnabled(false);
+        return;
+      }
       void this.synth.unlock();
-      this.world.setScale(this.scaleSelect.value as ScaleId);
+      this.lastMusicalScale = this.scaleSelect.value as ScaleId;
+      this.world.setScale(this.lastMusicalScale);
+      if (!this.notesEnabled) {
+        this.setNotesEnabled(true);
+      }
     });
 
     this.gravitySlider.addEventListener('input', () => {
@@ -262,6 +291,12 @@ export class HudController {
         const idx = COURSE_PRESETS.findIndex((p) => p.id === this.world.getCurrentCourseId());
         const next = COURSE_PRESETS[(idx + 1) % COURSE_PRESETS.length];
         this.selectCourse(next.id);
+      } else if (e.key === 'm' || e.key === 'M') {
+        const nextEnabled = !this.notesEnabled;
+        if (nextEnabled) {
+          void this.synth.unlock();
+        }
+        this.setNotesEnabled(nextEnabled);
       } else if (e.code === 'Space') {
         e.preventDefault();
         void this.synth.unlock();
@@ -275,6 +310,7 @@ export class HudController {
   }
 
   updateNote(label: string, color: string): void {
+    if (!this.notesEnabled) return;
     this.noteReadoutEl.textContent = label;
     this.noteDotEl.style.background = color;
     this.noteDotEl.style.boxShadow = `0 0 10px ${color}`;

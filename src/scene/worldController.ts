@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { SynthEngine } from '../audio/synthEngine';
 import { CatalogItem, ToolMode, VoiceType, getCatalogItem } from '../core/catalog';
 import {
@@ -60,6 +59,11 @@ export interface HudCallbacks {
 const MAX_ACTIVE_TOYS = 60;
 const SPAWN_STREAM_INTERVAL_MS = 155;
 const AUTO_RAIN_INTERVAL_MS = 460;
+const BASE_VIEW_HEIGHT = 17.4;
+const MIN_VIEW_WIDTH = 21.6;
+const CAMERA_BASE_X = 0;
+const CAMERA_BASE_Y = 1.2;
+const CAMERA_Z = 24;
 
 export class WorldController {
   private readonly container: HTMLElement;
@@ -68,11 +72,15 @@ export class WorldController {
   private readonly callbacks: HudCallbacks;
 
   private readonly scene: THREE.Scene;
-  private readonly camera: THREE.PerspectiveCamera;
+  private readonly camera: THREE.OrthographicCamera;
   private readonly renderer: THREE.WebGLRenderer;
-  private readonly controls: OrbitControls;
   private readonly ripples: RippleSystem;
   private readonly resizeObserver: ResizeObserver;
+  private readonly cabinetDisposables: {
+    geometries: THREE.BufferGeometry[];
+    materials: THREE.Material[];
+    textures: THREE.Texture[];
+  } = { geometries: [], materials: [], textures: [] };
 
   private readonly entitiesByBodyKey = new Map<number, SceneEntity>();
   private readonly entitiesById = new Map<number, SceneEntity>();
@@ -94,6 +102,7 @@ export class WorldController {
   private toolMode: ToolMode = 'spawn';
   private selectedItem: CatalogItem = getCatalogItem('bouncy-ball');
   private scaleId: ScaleId = 'pentatonic';
+  private notesEnabled = true;
   private autoRain = false;
   private autoRainAccumMs = 0;
 
@@ -111,6 +120,11 @@ export class WorldController {
   private selectedObstacle: ObstacleEntity | null = null;
   private draggingObstacle: ObstacleEntity | null = null;
   private dragOffset = new THREE.Vector3();
+  private parallaxTargetX = 0;
+  private parallaxTargetY = 0;
+  private reducedMotion =
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
   private rafId = 0;
   private lastFrameMs = 0;
@@ -133,12 +147,14 @@ export class WorldController {
     this.callbacks = callbacks;
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2('#090D16', 0.022);
+    this.scene.fog = null;
 
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
-    this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 120);
-    this.camera.position.set(0, 2.2, 20.5);
+    this.camera = new THREE.OrthographicCamera(-10, 10, 8.7, -8.7, 0.1, 80);
+    this.camera.position.set(CAMERA_BASE_X, CAMERA_BASE_Y, CAMERA_Z);
+    this.camera.lookAt(CAMERA_BASE_X, CAMERA_BASE_Y, 0);
+    this.updateCameraFrustum(width, height);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -156,21 +172,8 @@ export class WorldController {
     this.renderer.domElement.style.touchAction = 'none';
     this.container.appendChild(this.renderer.domElement);
 
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.08;
-    this.controls.target.set(0, 1.0, 0);
-    this.controls.minDistance = 10;
-    this.controls.maxDistance = 36;
-    this.controls.maxPolarAngle = Math.PI * 0.62;
-    this.controls.mouseButtons = {
-      LEFT: null as unknown as THREE.MOUSE,
-      MIDDLE: THREE.MOUSE.DOLLY,
-      RIGHT: THREE.MOUSE.ROTATE,
-    };
-
     this.setupLighting();
-    this.setupStudioFloor();
+    this.setupAcousticCabinet();
     this.ripples = new RippleSystem(this.scene);
 
     const ringGeo = new THREE.RingGeometry(0.95, 1.12, 32);
@@ -206,8 +209,7 @@ export class WorldController {
       if (!entry) return;
       const w = Math.max(1, entry.contentRect.width);
       const h = Math.max(1, entry.contentRect.height);
-      this.camera.aspect = w / h;
-      this.camera.updateProjectionMatrix();
+      this.updateCameraFrustum(w, h);
       this.renderer.setSize(w, h);
     });
     this.resizeObserver.observe(this.container);
@@ -216,49 +218,120 @@ export class WorldController {
     this.loop(this.lastFrameMs);
   }
 
+  private updateCameraFrustum(width: number, height: number): void {
+    const aspect = width / Math.max(1, height);
+    let halfH = BASE_VIEW_HEIGHT / 2;
+    let halfW = halfH * aspect;
+    if (halfW * 2 < MIN_VIEW_WIDTH) {
+      halfW = MIN_VIEW_WIDTH / 2;
+      halfH = halfW / aspect;
+    }
+    this.camera.left = -halfW;
+    this.camera.right = halfW;
+    this.camera.top = halfH;
+    this.camera.bottom = -halfH;
+    this.camera.updateProjectionMatrix();
+  }
+
   private setupLighting(): void {
-    const hemi = new THREE.HemisphereLight('#C7D2FE', '#090D16', 0.65);
+    const hemi = new THREE.HemisphereLight('#E2E8F0', '#0F172A', 0.85);
     this.scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight('#FFFFFF', 1.9);
-    keyLight.position.set(7, 15, 12);
+    const keyLight = new THREE.DirectionalLight('#FFFFFF', 1.65);
+    keyLight.position.set(-5.5, 11.5, 16);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.width = 2048;
     keyLight.shadow.mapSize.height = 2048;
+    keyLight.shadow.radius = 3;
     keyLight.shadow.camera.near = 2;
-    keyLight.shadow.camera.far = 42;
-    keyLight.shadow.camera.left = -12;
-    keyLight.shadow.camera.right = 12;
-    keyLight.shadow.camera.top = 12;
-    keyLight.shadow.camera.bottom = -10;
+    keyLight.shadow.camera.far = 36;
+    keyLight.shadow.camera.left = -11;
+    keyLight.shadow.camera.right = 11;
+    keyLight.shadow.camera.top = 10;
+    keyLight.shadow.camera.bottom = -8;
     keyLight.shadow.bias = -0.0005;
     this.scene.add(keyLight);
 
-    const violetRim = new THREE.PointLight('#7C3AED', 28, 30, 1.6);
-    violetRim.position.set(-9, 5, -5);
-    this.scene.add(violetRim);
-
-    const greenRim = new THREE.PointLight('#22C55E', 18, 28, 1.6);
-    greenRim.position.set(8, -2, 6);
-    this.scene.add(greenRim);
+    const rimLight = new THREE.DirectionalLight('#8B5CF6', 0.45);
+    rimLight.position.set(8, -4, 10);
+    this.scene.add(rimLight);
   }
 
-  private setupStudioFloor(): void {
-    const floorGeo = new THREE.PlaneGeometry(48, 48);
-    const floorMat = new THREE.MeshStandardMaterial({
-      color: '#0B1120',
-      roughness: 0.9,
-      metalness: 0.15,
-    });
-    const floor = new THREE.Mesh(floorGeo, floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -5.4;
-    floor.receiveShadow = true;
-    this.scene.add(floor);
+  private createPegboardTexture(): THREE.CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#12192B';
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.fillStyle = '#1E293B';
+      const step = 32;
+      for (let y = step / 2; y < 512; y += step) {
+        for (let x = step / 2; x < 512; x += step) {
+          ctx.beginPath();
+          ctx.arc(x, y, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(6, 5);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    this.cabinetDisposables.textures.push(texture);
+    return texture;
+  }
 
-    const grid = new THREE.GridHelper(36, 36, '#312E81', '#1E293B');
-    grid.position.y = -5.38;
-    this.scene.add(grid);
+  private setupAcousticCabinet(): void {
+    const pegboardTex = this.createPegboardTexture();
+    const backGeo = new THREE.BoxGeometry(18.2, 14.0, 0.36);
+    const backMat = new THREE.MeshStandardMaterial({
+      map: pegboardTex,
+      roughness: 0.88,
+      metalness: 0.08,
+    });
+    const backboard = new THREE.Mesh(backGeo, backMat);
+    backboard.position.set(0, 1.25, -1.28);
+    backboard.receiveShadow = true;
+    this.scene.add(backboard);
+    this.cabinetDisposables.geometries.push(backGeo);
+    this.cabinetDisposables.materials.push(backMat);
+
+    const frameMat = new THREE.MeshStandardMaterial({
+      color: '#1E293B',
+      roughness: 0.46,
+      metalness: 0.32,
+    });
+    const accentMat = new THREE.MeshStandardMaterial({
+      color: '#334155',
+      roughness: 0.38,
+      metalness: 0.42,
+    });
+    this.cabinetDisposables.materials.push(frameMat, accentMat);
+
+    const frameBars: { pos: [number, number, number]; size: [number, number, number]; accent?: boolean }[] = [
+      // Left & Right anodized outer walls
+      { pos: [-9.15, 1.25, -0.18], size: [0.45, 14.3, 2.3] },
+      { pos: [9.15, 1.25, -0.18], size: [0.45, 14.3, 2.3] },
+      // Top & Bottom cabinet frame rails
+      { pos: [0, 8.2, -0.18], size: [18.75, 0.42, 2.3] },
+      { pos: [0, -5.65, -0.18], size: [18.75, 0.46, 2.3] },
+      // Subtle inner trim lip
+      { pos: [0, 7.98, 0.94], size: [18.0, 0.08, 0.08], accent: true },
+      { pos: [0, -5.42, 0.94], size: [18.0, 0.08, 0.08], accent: true },
+    ];
+
+    for (const bar of frameBars) {
+      const geo = new THREE.BoxGeometry(bar.size[0], bar.size[1], bar.size[2]);
+      const mesh = new THREE.Mesh(geo, bar.accent ? accentMat : frameMat);
+      mesh.position.set(bar.pos[0], bar.pos[1], bar.pos[2]);
+      mesh.castShadow = !bar.accent;
+      mesh.receiveShadow = true;
+      this.scene.add(mesh);
+      this.cabinetDisposables.geometries.push(geo);
+    }
   }
 
   private buildCourseStage(courseId: CoursePresetId): void {
@@ -278,13 +351,13 @@ export class WorldController {
     let mesh: THREE.Mesh;
 
     const material = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(spec.color),
+      color: new THREE.Color(isStudioFloor ? '#334155' : spec.color),
       emissive: new THREE.Color(spec.color),
-      emissiveIntensity: isStudioFloor ? 0.1 : isRail ? 0.02 : 0.18,
-      roughness: isRail ? 0.45 : 0.24,
-      metalness: isRail ? 0.2 : 0.55,
-      transparent: isRail,
-      opacity: isGlassPlane ? 0.04 : isStudioFloor ? 0.22 : isRail ? 0.34 : 1,
+      emissiveIntensity: isStudioFloor ? 0.14 : isRail ? 0.02 : 0.16,
+      roughness: isRail ? 0.42 : 0.34,
+      metalness: isRail ? 0.25 : 0.22,
+      transparent: isRail && !isStudioFloor,
+      opacity: isStudioFloor ? 0.92 : isGlassPlane ? 0.04 : 0.34,
       depthWrite: !isGlassPlane,
     });
 
@@ -326,6 +399,9 @@ export class WorldController {
       mesh.receiveShadow = true;
     } else if (isStudioFloor) {
       mesh.receiveShadow = true;
+    } else {
+      // Physical framed cabinet represents containment rails cleanly
+      mesh.visible = false;
     }
     mesh.userData.entityId = id;
     this.scene.add(mesh);
@@ -340,7 +416,7 @@ export class WorldController {
       voice: spec.voice,
       noteIndex: spec.noteIndex,
       color: spec.color,
-      baseEmissive: isStudioFloor ? 0.1 : isRail ? 0.02 : 0.18,
+      baseEmissive: isStudioFloor ? 0.14 : isRail ? 0.02 : 0.16,
       flash: 0,
       bounceBoost: spec.bounceBoost,
       isTrampoline: spec.kind === 'trampoline',
@@ -380,6 +456,15 @@ export class WorldController {
     this.scaleId = scaleId;
   }
 
+  setNotesEnabled(enabled: boolean): void {
+    this.notesEnabled = enabled;
+    this.synth.setMuted(!enabled);
+  }
+
+  isNotesEnabled(): boolean {
+    return this.notesEnabled;
+  }
+
   setGravity(y: number): void {
     this.jolt.setGravity(y);
   }
@@ -394,7 +479,12 @@ export class WorldController {
   }
 
   setReducedMotion(reduced: boolean): void {
+    this.reducedMotion = reduced;
     this.ripples.setReducedMotion(reduced);
+    if (reduced) {
+      this.parallaxTargetX = 0;
+      this.parallaxTargetY = 0;
+    }
   }
 
   clearToys(): void {
@@ -593,9 +683,9 @@ export class WorldController {
       const material = new THREE.MeshStandardMaterial({
         color: new THREE.Color(item.color),
         emissive: new THREE.Color(item.color),
-        emissiveIntensity: 0.22,
-        roughness: item.id === 'heavy-brass' ? 0.22 : 0.3,
-        metalness: item.id === 'heavy-brass' ? 0.78 : 0.28,
+        emissiveIntensity: 0.2,
+        roughness: item.id === 'heavy-brass' ? 0.22 : 0.34,
+        metalness: item.id === 'heavy-brass' ? 0.78 : 0.22,
       });
 
       let handle: BodyHandle;
@@ -684,15 +774,17 @@ export class WorldController {
 
     const placed = this.createStageObstacle(spec);
     placed.flash = 1;
-    const note = noteForIndex(this.scaleId, noteIndex);
-    this.synth.triggerNote({
-      freq: note.freq,
-      voice: item.voice,
-      gain: 0.45,
-      pan: panFromWorldX(spec.x),
-    });
     this.ripples.spawn(spec.x, spec.y, 0.2, item.color, 0.9);
-    this.callbacks.onNotePlayed(note.label, item.color);
+    if (this.notesEnabled) {
+      const note = noteForIndex(this.scaleId, noteIndex);
+      this.synth.triggerNote({
+        freq: note.freq,
+        voice: item.voice,
+        gain: 0.45,
+        pan: panFromWorldX(spec.x),
+      });
+      this.callbacks.onNotePlayed(note.label, item.color);
+    }
   }
 
   private removeEntity(entity: SceneEntity): void {
@@ -842,10 +934,18 @@ export class WorldController {
       }
     };
 
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? -0.08 : 0.08;
+      this.camera.zoom = Math.max(0.82, Math.min(1.45, this.camera.zoom + delta));
+      this.camera.updateProjectionMatrix();
+    };
+
     dom.addEventListener('pointerdown', onPointerDown);
     dom.addEventListener('pointermove', onPointerMove);
     dom.addEventListener('pointerup', onPointerUp);
     dom.addEventListener('pointercancel', onPointerUp);
+    dom.addEventListener('wheel', onWheel, { passive: false });
     dom.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
@@ -854,6 +954,10 @@ export class WorldController {
     if (rect.width <= 0 || rect.height <= 0) return;
     this.pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     this.pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    if (!this.reducedMotion) {
+      this.parallaxTargetX = this.pointerNdc.x * 0.45;
+      this.parallaxTargetY = this.pointerNdc.y * 0.28;
+    }
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
   }
 
@@ -945,7 +1049,14 @@ export class WorldController {
     }
 
     this.ripples.update(frameDt);
-    this.controls.update();
+
+    const targetCamX = CAMERA_BASE_X + (this.reducedMotion ? 0 : this.parallaxTargetX);
+    const targetCamY = CAMERA_BASE_Y + (this.reducedMotion ? 0 : this.parallaxTargetY);
+    const lerpAlpha = Math.min(1, frameDt * 7);
+    this.camera.position.x += (targetCamX - this.camera.position.x) * lerpAlpha;
+    this.camera.position.y += (targetCamY - this.camera.position.y) * lerpAlpha;
+    this.camera.lookAt(CAMERA_BASE_X, CAMERA_BASE_Y, 0);
+
     this.renderer.render(this.scene, this.camera);
   };
 
@@ -982,29 +1093,31 @@ export class WorldController {
         continue;
       }
 
-      const note = noteForIndex(this.scaleId, primary.noteIndex);
-      const voice =
-        primary.kind === 'obstacle' && primary.editable
-          ? primary.voice
-          : (toy?.voice ?? primary.voice);
+      const rippleColor = primary.kind === 'obstacle' && primary.editable
+        ? primary.color
+        : (toy?.color ?? primary.color);
+      this.ripples.spawn(ev.x, ev.y, ev.z, rippleColor, gain);
 
-      this.synth.triggerNote({
-        freq: note.freq,
-        voice,
-        gain,
-        pan: panFromWorldX(ev.x),
-      });
+      if (this.notesEnabled) {
+        const note = noteForIndex(this.scaleId, primary.noteIndex);
+        const voice =
+          primary.kind === 'obstacle' && primary.editable
+            ? primary.voice
+            : (toy?.voice ?? primary.voice);
+
+        this.synth.triggerNote({
+          freq: note.freq,
+          voice,
+          gain,
+          pan: panFromWorldX(ev.x),
+        });
+        this.callbacks.onNotePlayed(note.label, rippleColor);
+      }
 
       primary.flash = Math.min(1, 0.4 + gain * 0.7);
       if (toy) {
         toy.flash = Math.min(1, 0.35 + gain * 0.65);
       }
-
-      const rippleColor = primary.kind === 'obstacle' && primary.editable
-        ? primary.color
-        : (toy?.color ?? primary.color);
-      this.ripples.spawn(ev.x, ev.y, ev.z, rippleColor, gain);
-      this.callbacks.onNotePlayed(note.label, rippleColor);
     }
   }
 
@@ -1041,8 +1154,17 @@ export class WorldController {
     this.clearPendingStarterDrops();
     cancelAnimationFrame(this.rafId);
     this.resizeObserver.disconnect();
-    this.controls.dispose();
     this.ripples.dispose();
+
+    for (const geo of this.cabinetDisposables.geometries) {
+      geo.dispose();
+    }
+    for (const mat of this.cabinetDisposables.materials) {
+      mat.dispose();
+    }
+    for (const tex of this.cabinetDisposables.textures) {
+      tex.dispose();
+    }
 
     for (const entity of Array.from(this.entitiesById.values())) {
       this.removeEntity(entity);
