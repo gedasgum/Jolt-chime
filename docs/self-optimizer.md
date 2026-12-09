@@ -1,10 +1,10 @@
 # Jolt Chime Self-Optimizer Setup
 
-Weekly automated UI/UX, accessibility, SEO, and sandbox polish loop powered by GitHub Actions + `@google/genai` (`gemini-4-argon`).
+Weekly automated UI/UX, accessibility, SEO, and sandbox polish loop powered by GitHub Actions + `@google/genai` (`gemini-4-carbon`).
 
 ## How It Works
 1. **Measure (`scripts/optimize/measure.mjs`):** Builds Jolt Chime, serves `vite preview` on `http://127.0.0.1:4173`, launches headless Chromium with SwiftShader WebGL, captures desktop (`1440x900`) and mobile (`390x844`) screenshots + console errors, and runs 2-pass median Lighthouse audits.
-2. **Diagnose & Edit (`scripts/optimize/agent.mjs`):** Sends metrics, screenshots, `OPTIMIZATION_LOG.md`, and allowlisted files to `gemini-4-argon` via `@google/genai` Interactions API for **one** focused hypothesis (max 3 files, strictly inside `safePaths`).
+2. **Diagnose & Edit (`scripts/optimize/agent.mjs`):** Sends metrics, screenshots, `OPTIMIZATION_LOG.md`, and allowlisted files to `gemini-4-carbon` via `@google/genai` Interactions API for **one** focused hypothesis (max 3 files, strictly inside `safePaths`).
 3. **Verify Gate (`scripts/optimize/verify.mjs`):** Re-runs `npm test` (Vitest), `npm run build` (`tsc --noEmit && vite build`), and post-edit Lighthouse/console checks. Aborts if tests fail, build breaks, errors increase, or any gated Lighthouse category drops by > 2 points.
 4. **Ship & Learn:** Opens one `ai-optimize` PR with before/after tables and your Vercel/Netlify/Cloudflare preview URL. Closing or merging the PR updates `OPTIMIZATION_LOG.md` via `.github/workflows/optimize-feedback.yml`.
 
