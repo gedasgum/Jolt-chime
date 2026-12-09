@@ -29,6 +29,8 @@ export interface CollisionEvent {
   z: number;
 }
 
+export type BodyMotionKind = 'static' | 'dynamic' | 'kinematic';
+
 export interface BodyHandle {
   key: number;
   bodyId: JoltNS.BodyID;
@@ -242,7 +244,30 @@ export class JoltWorld {
       rotZ,
       restitution,
       mass,
-      dynamic
+      dynamic ? 'dynamic' : 'static'
+    );
+  }
+
+  createKinematicBoxBody(
+    halfExtents: readonly [number, number, number],
+    pos: Vec3Tuple,
+    rotZ: number,
+    restitution: number,
+    rotX = 0,
+    rotY = 0
+  ): BodyHandle {
+    const he = new this.Jolt.Vec3(halfExtents[0], halfExtents[1], halfExtents[2]);
+    const shape = new this.Jolt.BoxShape(he, 0.03);
+    this.Jolt.destroy(he);
+    return this.createBodyFromShape(
+      shape,
+      pos,
+      rotX,
+      rotY,
+      rotZ,
+      restitution,
+      0,
+      'kinematic'
     );
   }
 
@@ -266,7 +291,7 @@ export class JoltWorld {
       rotZ,
       restitution,
       mass,
-      dynamic
+      dynamic ? 'dynamic' : 'static'
     );
   }
 
@@ -278,16 +303,23 @@ export class JoltWorld {
     rotZ: number,
     restitution: number,
     mass: number,
-    dynamic: boolean
+    motionInput: boolean | BodyMotionKind
   ): BodyHandle {
     const { Jolt } = this;
+    const motionKind: BodyMotionKind =
+      typeof motionInput === 'boolean' ? (motionInput ? 'dynamic' : 'static') : motionInput;
+    const dynamic = motionKind === 'dynamic';
+    const kinematic = motionKind === 'kinematic';
+
     const jPos = new Jolt.RVec3(pos.x, pos.y, pos.z);
     const jRot = makeJoltQuat(Jolt, rotX, rotY, rotZ);
 
     const motionType = dynamic
       ? Jolt.EMotionType_Dynamic
-      : Jolt.EMotionType_Static;
-    const layer = dynamic ? LAYER_MOVING : LAYER_NON_MOVING;
+      : kinematic
+        ? Jolt.EMotionType_Kinematic
+        : Jolt.EMotionType_Static;
+    const layer = dynamic || kinematic ? LAYER_MOVING : LAYER_NON_MOVING;
 
     const creation = new Jolt.BodyCreationSettings(
       shape,
@@ -307,6 +339,9 @@ export class JoltWorld {
     creation.mFriction = dynamic ? 0.22 : 0.25;
     creation.mLinearDamping = dynamic ? 0.03 : 0;
     creation.mAngularDamping = dynamic ? 0.05 : 0;
+    if (kinematic) {
+      creation.mAllowSleeping = false;
+    }
 
     if (dynamic && mass > 0) {
       creation.mOverrideMassProperties =
@@ -323,7 +358,7 @@ export class JoltWorld {
 
     this.bodyInterface.AddBody(
       storedId,
-      dynamic ? Jolt.EActivation_Activate : Jolt.EActivation_DontActivate
+      dynamic || kinematic ? Jolt.EActivation_Activate : Jolt.EActivation_DontActivate
     );
 
     const handle: BodyHandle = {
@@ -376,6 +411,21 @@ export class JoltWorld {
     Jolt.destroy(jPos);
     Jolt.destroy(jRot);
     this.wakeAllDynamic();
+  }
+
+  moveKinematic(
+    handle: BodyHandle,
+    pos: Vec3Tuple,
+    rotX: number,
+    rotZ: number,
+    dt: number
+  ): void {
+    const { Jolt } = this;
+    const jPos = new Jolt.RVec3(pos.x, pos.y, pos.z);
+    const jRot = makeJoltQuat(Jolt, rotX, 0, rotZ);
+    this.bodyInterface.MoveKinematic(handle.bodyId, jPos, jRot, dt);
+    Jolt.destroy(jPos);
+    Jolt.destroy(jRot);
   }
 
   applyGrabSpring(handle: BodyHandle, targetPos: Vec3Tuple): void {

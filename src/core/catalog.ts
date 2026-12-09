@@ -1,6 +1,6 @@
 export type ItemCategory = 'toy' | 'obstacle';
 export type VoiceType = 'bell' | 'chime' | 'marimba' | 'bass' | 'sparkle';
-export type ShapeKind = 'sphere' | 'box' | 'cylinder' | 'pad';
+export type ShapeKind = 'sphere' | 'box' | 'cylinder' | 'pad' | 'spinner';
 export type ToolMode = 'spawn' | 'select';
 
 export interface CatalogItem {
@@ -19,6 +19,7 @@ export interface CatalogItem {
   readonly height?: number;
   readonly defaultRotationZ?: number;
   readonly bounceBoost?: number;
+  readonly spinSpeed?: number;
   readonly spawnCount?: number;
 }
 
@@ -128,6 +129,19 @@ export const CATALOG: readonly CatalogItem[] = [
     radius: 1.1,
     height: 0.24,
     bounceBoost: 12.5,
+  },
+  {
+    id: 'spinner-paddle',
+    name: 'Spinner Paddle',
+    category: 'obstacle',
+    shape: 'spinner',
+    voice: 'chime',
+    tag: 'Chime · Auto-Spin',
+    color: '#F43F5E',
+    restitution: 0.92,
+    mass: 0,
+    halfExtents: [1.65, 0.12, 0.72],
+    spinSpeed: 2.2,
   },
 ];
 

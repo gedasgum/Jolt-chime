@@ -435,8 +435,98 @@ select {
 
 .drawer-footer {
   margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--color-border);
+}
+
+.custom-stage-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.mini-btn {
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: rgba(15, 23, 42, 0.72);
+  color: var(--color-text);
+  font-size: 11px;
+  font-weight: 700;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.mini-btn:hover {
+  background: rgba(124, 58, 237, 0.25);
+  border-color: var(--color-border-strong);
+}
+
+.mini-btn.is-primary {
+  background: var(--color-primary);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.save-inline-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.save-name-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border-strong);
+  background: rgba(9, 13, 22, 0.85);
+  color: var(--color-text);
+  font-size: 11px;
+}
+
+.code-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.code-textarea {
+  width: 100%;
+  min-height: 62px;
+  max-height: 110px;
+  resize: vertical;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border-strong);
+  background: rgba(9, 13, 22, 0.9);
+  color: var(--color-text);
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 10.5px;
+  line-height: 1.35;
+  word-break: break-all;
+}
+
+.code-panel-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.code-panel-actions .mini-btn {
+  flex: 1;
+}
+
+.custom-status {
+  margin: 0;
+  font-size: 11px;
+  color: #bbf7d0;
+}
+
+.custom-status.is-error {
+  color: #fca5a5;
 }
 
 .controls-hint {
@@ -468,6 +558,43 @@ select {
   font-size: 12px;
   font-weight: 700;
   color: #bbf7d0;
+}
+
+.pitch-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  border-radius: 999px;
+  background: rgba(9, 13, 22, 0.65);
+  border: 1px solid var(--color-border);
+}
+
+.step-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 700;
+  transition: background-color 140ms ease;
+}
+
+.step-btn:hover {
+  background: var(--color-primary);
+}
+
+.selection-note {
+  min-width: 28px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text);
 }
 
 /* Bottom Control Dock */

@@ -4,6 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Jolt Chime — 3D Physics Music Sandbox</title>
+    <meta
+      name="description"
+      content="Playable 2.5D Jolt Physics musical toybox: drop bouncy balls, spin paddles, tune ramps, and compose generative Web Audio melodies in your browser."
+    />
+    <meta name="theme-color" content="#090D16" />
+    <meta property="og:title" content="Jolt Chime — 3D Physics Music Sandbox" />
+    <meta
+      property="og:description"
+      content="Drop bouncy balls, build custom acoustic stages, and turn Jolt Physics collisions into live music."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -128,6 +140,38 @@
         </section>
 
         <div class="drawer-footer">
+          <div class="custom-stage-bar" role="group" aria-label="Custom stage persistence">
+            <button id="save-course-btn" class="mini-btn" type="button">Save</button>
+            <button id="export-course-btn" class="mini-btn" type="button">Export</button>
+            <button id="import-course-btn" class="mini-btn" type="button">Import</button>
+          </div>
+          <form id="save-course-form" class="save-inline-form is-hidden">
+            <input
+              id="save-course-name"
+              class="save-name-input"
+              type="text"
+              maxlength="40"
+              placeholder="Course name..."
+              aria-label="Custom course name"
+            />
+            <button class="mini-btn is-primary" type="submit">OK</button>
+            <button id="save-course-cancel" class="mini-btn" type="button">Cancel</button>
+          </form>
+          <form id="code-panel" class="code-panel is-hidden">
+            <textarea
+              id="course-code-input"
+              class="code-textarea"
+              rows="3"
+              spellcheck="false"
+              placeholder="Paste JC1-... share code here"
+              aria-label="Course share code"
+            ></textarea>
+            <div class="code-panel-actions">
+              <button id="code-action-btn" class="mini-btn is-primary" type="submit">Load</button>
+              <button id="code-close-btn" class="mini-btn" type="button">Close</button>
+            </div>
+          </form>
+          <p id="custom-status" class="custom-status is-hidden" role="status" aria-live="polite"></p>
           <p class="controls-hint">
             Left-click: Spawn / Grab · Scroll: Zoom · Space: Quick Drop · M: Notes On/Off · [ / ]: Switch Course
           </p>
@@ -136,12 +180,17 @@
 
       <div id="selection-pill" class="selection-pill is-hidden" role="region" aria-label="Selected obstacle actions">
         <span id="selection-name" class="selection-name">Chime Ramp</span>
+        <div class="pitch-stepper" role="group" aria-label="Obstacle pitch">
+          <button id="pitch-down-btn" class="step-btn" type="button" title="Lower note (-)">-</button>
+          <span id="selection-note" class="selection-note">C4</span>
+          <button id="pitch-up-btn" class="step-btn" type="button" title="Raise note (+)">+</button>
+        </div>
         <button id="rotate-selected-btn" class="pill-btn" type="button" title="Rotate 15 degrees (R)">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="23 4 23 10 17 10" />
             <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
           </svg>
-          <span>Rotate (R)</span>
+          <span id="rotate-selected-label">Rotate (R)</span>
         </button>
         <button id="delete-selected-btn" class="pill-btn is-danger" type="button" title="Delete obstacle (Del)">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

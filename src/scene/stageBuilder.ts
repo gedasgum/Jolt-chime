@@ -10,7 +10,7 @@ export type CoursePresetId =
   | 'empty-floor';
 
 export interface StageObstacleSpec {
-  kind: 'ramp' | 'peg' | 'bumper' | 'trampoline' | 'rail';
+  kind: 'ramp' | 'peg' | 'bumper' | 'trampoline' | 'rail' | 'spinner';
   name: string;
   x: number;
   y: number;
@@ -22,6 +22,7 @@ export interface StageObstacleSpec {
   height?: number;
   restitution: number;
   bounceBoost: number;
+  spinSpeed?: number;
   voice: VoiceType;
   noteIndex: number;
   color: string;
@@ -38,7 +39,7 @@ export interface CoursePreset {
   readonly obstacles: readonly StageObstacleSpec[];
 }
 
-function createContainmentRails(includeTopLid = false): StageObstacleSpec[] {
+export function createContainmentRails(includeTopLid = false): StageObstacleSpec[] {
   const rails: StageObstacleSpec[] = [
     {
       kind: 'rail',
@@ -977,24 +978,28 @@ function buildBumperArenaObstacles(): StageObstacleSpec[] {
   return obstacles;
 }
 
+export function createStudioFloorSpec(): StageObstacleSpec {
+  return {
+    kind: 'rail',
+    name: 'Studio Floor',
+    x: 0,
+    y: -5.65,
+    z: 0,
+    rotX: 0,
+    rotZ: 0,
+    halfExtents: [9.2, 0.25, 1.4],
+    restitution: 0.9,
+    bounceBoost: 0,
+    voice: 'bass',
+    noteIndex: 0,
+    color: '#6366F1',
+    editable: false,
+  };
+}
+
 function buildEmptyFloorObstacles(): StageObstacleSpec[] {
   return [
-    {
-      kind: 'rail',
-      name: 'Studio Floor',
-      x: 0,
-      y: -5.65,
-      z: 0,
-      rotX: 0,
-      rotZ: 0,
-      halfExtents: [9.2, 0.25, 1.4],
-      restitution: 0.9,
-      bounceBoost: 0,
-      voice: 'bass',
-      noteIndex: 0,
-      color: '#6366F1',
-      editable: false,
-    },
+    createStudioFloorSpec(),
     {
       kind: 'rail',
       name: 'Left Guide Rail',

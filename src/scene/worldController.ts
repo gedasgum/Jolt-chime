@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SynthEngine } from '../audio/synthEngine';
 import { CatalogItem, ToolMode, VoiceType, getCatalogItem } from '../core/catalog';
+import type { SavedCourseV1 } from '../core/courseStorage';
 import {
   CollisionCooldownTracker,
   ScaleId,
@@ -14,6 +15,8 @@ import {
   CoursePreset,
   CoursePresetId,
   StageObstacleSpec,
+  createContainmentRails,
+  createStudioFloorSpec,
   getCoursePreset,
 } from './stageBuilder';
 
@@ -32,6 +35,7 @@ interface DynamicEntity {
 interface ObstacleEntity {
   id: number;
   kind: 'obstacle';
+  specKind: StageObstacleSpec['kind'];
   name: string;
   handle: BodyHandle;
   mesh: THREE.Mesh;
@@ -42,6 +46,11 @@ interface ObstacleEntity {
   baseEmissive: number;
   flash: number;
   bounceBoost: number;
+  restitution: number;
+  halfExtents?: readonly [number, number, number];
+  radius?: number;
+  height?: number;
+  spinSpeed: number;
   isTrampoline: boolean;
   editable: boolean;
   rotX: number;
@@ -50,10 +59,18 @@ interface ObstacleEntity {
 
 type SceneEntity = DynamicEntity | ObstacleEntity;
 
+export interface ObstacleSelectionInfo {
+  id: number;
+  name: string;
+  noteLabel: string;
+  noteColor: string;
+  isSpinner: boolean;
+}
+
 export interface HudCallbacks {
   onToyCountChange: (count: number) => void;
   onNotePlayed: (label: string, color: string) => void;
-  onSelectedObstacleChange: (selection: { id: number; name: string } | null) => void;
+  onSelectedObstacleChange: (selection: ObstacleSelectionInfo | null) => void;
 }
 
 const MAX_ACTIVE_TOYS = 60;
@@ -97,11 +114,13 @@ export class WorldController {
   private nextObstacleNoteCursor = 0;
 
   private currentCourseId: CoursePresetId = 'chime-cascade';
+  private customCourseActive: SavedCourseV1 | null = null;
   private pendingStarterTimers: number[] = [];
 
   private toolMode: ToolMode = 'spawn';
   private selectedItem: CatalogItem = getCatalogItem('bouncy-ball');
   private scaleId: ScaleId = 'pentatonic';
+  private currentGravity = -14;
   private notesEnabled = true;
   private autoRain = false;
   private autoRainAccumMs = 0;
@@ -361,17 +380,26 @@ export class WorldController {
       depthWrite: !isGlassPlane,
     });
 
-    if (spec.kind === 'ramp' || spec.kind === 'rail') {
+    if (spec.kind === 'ramp' || spec.kind === 'rail' || spec.kind === 'spinner') {
       const he = spec.halfExtents ?? [1.8, 0.12, 0.75];
-      handle = this.jolt.createBoxBody(
-        he,
-        { x: spec.x, y: spec.y, z: spec.z },
-        spec.rotZ,
-        spec.restitution,
-        0,
-        false,
-        spec.rotX
-      );
+      handle =
+        spec.kind === 'spinner'
+          ? this.jolt.createKinematicBoxBody(
+              he,
+              { x: spec.x, y: spec.y, z: spec.z },
+              spec.rotZ,
+              spec.restitution,
+              spec.rotX
+            )
+          : this.jolt.createBoxBody(
+              he,
+              { x: spec.x, y: spec.y, z: spec.z },
+              spec.rotZ,
+              spec.restitution,
+              0,
+              false,
+              spec.rotX
+            );
       mesh = new THREE.Mesh(this.sharedBoxGeo, material);
       mesh.scale.set(he[0] * 2, he[1] * 2, he[2] * 2);
       mesh.rotation.set(spec.rotX, 0, spec.rotZ);
@@ -409,6 +437,7 @@ export class WorldController {
     const entity: ObstacleEntity = {
       id,
       kind: 'obstacle',
+      specKind: spec.kind,
       name: spec.name,
       handle,
       mesh,
@@ -419,6 +448,11 @@ export class WorldController {
       baseEmissive: isStudioFloor ? 0.14 : isRail ? 0.02 : 0.16,
       flash: 0,
       bounceBoost: spec.bounceBoost,
+      restitution: spec.restitution,
+      halfExtents: spec.halfExtents,
+      radius: spec.radius,
+      height: spec.height,
+      spinSpeed: spec.spinSpeed ?? 0,
       isTrampoline: spec.kind === 'trampoline',
       editable: spec.editable,
       rotX: spec.rotX,
@@ -454,6 +488,9 @@ export class WorldController {
 
   setScale(scaleId: ScaleId): void {
     this.scaleId = scaleId;
+    if (this.selectedObstacle) {
+      this.selectObstacle(this.selectedObstacle);
+    }
   }
 
   setNotesEnabled(enabled: boolean): void {
@@ -466,6 +503,7 @@ export class WorldController {
   }
 
   setGravity(y: number): void {
+    this.currentGravity = y;
     this.jolt.setGravity(y);
   }
 
@@ -503,6 +541,7 @@ export class WorldController {
 
   loadCourse(courseId: CoursePresetId): CoursePreset {
     this.clearPendingStarterDrops();
+    this.customCourseActive = null;
     this.currentCourseId = courseId;
     this.clearToys();
     for (const entity of Array.from(this.entitiesById.values())) {
@@ -515,13 +554,103 @@ export class WorldController {
 
     const preset = getCoursePreset(courseId);
     this.scaleId = preset.defaultScale;
+    this.currentGravity = preset.defaultGravity;
     this.jolt.setGravity(preset.defaultGravity);
     this.buildCourseStage(courseId);
     this.dropStarterToys(preset);
     return preset;
   }
 
+  exportCurrentCourse(name: string): SavedCourseV1 {
+    const obstacles: StageObstacleSpec[] = [];
+    let hasSolidFloor = false;
+
+    for (const entity of this.entitiesById.values()) {
+      if (entity.kind !== 'obstacle') continue;
+      if (entity.name === 'Studio Floor') {
+        hasSolidFloor = true;
+        continue;
+      }
+      if (!entity.editable) continue;
+
+      const pos = entity.mesh.position;
+      const spec: StageObstacleSpec = {
+        kind: entity.specKind,
+        name: entity.name,
+        x: Math.round(pos.x * 1000) / 1000,
+        y: Math.round(pos.y * 1000) / 1000,
+        z: Math.round(pos.z * 1000) / 1000,
+        rotX: Math.round(entity.rotX * 10000) / 10000,
+        rotZ: Math.round(entity.rotZ * 10000) / 10000,
+        restitution: entity.restitution,
+        bounceBoost: entity.bounceBoost,
+        voice: entity.voice,
+        noteIndex: entity.noteIndex,
+        color: entity.color,
+        editable: true,
+      };
+      if (entity.halfExtents) spec.halfExtents = [...entity.halfExtents];
+      if (entity.radius !== undefined) spec.radius = entity.radius;
+      if (entity.height !== undefined) spec.height = entity.height;
+      if (entity.spinSpeed !== 0) spec.spinSpeed = entity.spinSpeed;
+      obstacles.push(spec);
+    }
+
+    return {
+      version: 1,
+      name: name.trim().slice(0, 40) || 'Custom Course',
+      scale: this.scaleId,
+      gravity: this.currentGravity,
+      hasSolidFloor,
+      obstacles,
+    };
+  }
+
+  loadCustomCourse(saved: SavedCourseV1): void {
+    this.clearPendingStarterDrops();
+    this.customCourseActive = saved;
+    this.clearToys();
+    for (const entity of Array.from(this.entitiesById.values())) {
+      if (entity.kind === 'obstacle') {
+        this.removeEntity(entity);
+      }
+    }
+    this.selectObstacle(null);
+    this.cooldowns.clear();
+
+    this.scaleId = saved.scale;
+    this.currentGravity = saved.gravity;
+    this.jolt.setGravity(saved.gravity);
+
+    for (const rail of createContainmentRails(false)) {
+      this.createStageObstacle(rail);
+    }
+    if (saved.hasSolidFloor) {
+      this.createStageObstacle(createStudioFloorSpec());
+    }
+    for (const spec of saved.obstacles) {
+      this.createStageObstacle(spec);
+    }
+
+    this.dropStarterToys({
+      id: 'empty-floor',
+      name: saved.name,
+      tagline: 'Custom course',
+      defaultScale: saved.scale,
+      defaultGravity: saved.gravity,
+      starterDrops: [
+        { x: -1.6, y: 7.2 },
+        { x: 1.6, y: 7.2 },
+      ],
+      obstacles: [],
+    });
+  }
+
   resetStage(): void {
+    if (this.customCourseActive) {
+      this.loadCustomCourse(this.customCourseActive);
+      return;
+    }
     this.clearPendingStarterDrops();
     this.clearToys();
     for (const entity of Array.from(this.entitiesById.values())) {
@@ -572,6 +701,11 @@ export class WorldController {
     }
 
     if (this.selectedObstacle) {
+      if (this.selectedObstacle.spinSpeed !== 0) {
+        this.selectedObstacle.spinSpeed *= -1;
+        this.selectObstacle(this.selectedObstacle);
+        return;
+      }
       this.selectedObstacle.rotZ += deltaRad;
       const p = this.selectedObstacle.mesh.position;
       this.jolt.setStaticTransform(
@@ -586,6 +720,25 @@ export class WorldController {
         this.selectedObstacle.rotZ
       );
     }
+  }
+
+  shiftSelectedObstaclePitch(delta: number): void {
+    if (!this.selectedObstacle) return;
+    this.selectedObstacle.noteIndex += delta;
+    const note = noteForIndex(this.scaleId, this.selectedObstacle.noteIndex);
+    this.selectedObstacle.flash = 1;
+    const p = this.selectedObstacle.mesh.position;
+    this.ripples.spawn(p.x, p.y, p.z + 0.15, this.selectedObstacle.color, 0.85);
+    if (this.notesEnabled) {
+      this.synth.triggerNote({
+        freq: note.freq,
+        voice: this.selectedObstacle.voice,
+        gain: 0.45,
+        pan: panFromWorldX(p.x),
+      });
+      this.callbacks.onNotePlayed(note.label, this.selectedObstacle.color);
+    }
+    this.selectObstacle(this.selectedObstacle);
   }
 
   deleteSelectedObstacle(): void {
@@ -625,7 +778,7 @@ export class WorldController {
     });
 
     let mesh: THREE.Mesh;
-    if (item.shape === 'box') {
+    if (item.shape === 'box' || item.shape === 'spinner') {
       const he = item.halfExtents ?? [1.8, 0.12, 0.75];
       mesh = new THREE.Mesh(this.sharedBoxGeo, mat);
       mesh.scale.set(he[0] * 2, he[1] * 2, he[2] * 2);
@@ -751,7 +904,9 @@ export class WorldController {
         ? 'bumper'
         : item.id === 'trampoline-pad'
           ? 'trampoline'
-          : 'ramp';
+          : item.id === 'spinner-paddle'
+            ? 'spinner'
+            : 'ramp';
 
     const spec: StageObstacleSpec = {
       kind,
@@ -766,6 +921,7 @@ export class WorldController {
       height: item.height,
       restitution: item.restitution,
       bounceBoost: item.bounceBoost ?? 0,
+      spinSpeed: item.spinSpeed,
       voice: item.voice,
       noteIndex,
       color: item.color,
@@ -822,7 +978,14 @@ export class WorldController {
         obstacle.mesh.position.y,
         obstacle.mesh.position.z + 0.95
       );
-      this.callbacks.onSelectedObstacleChange({ id: obstacle.id, name: obstacle.name });
+      const note = noteForIndex(this.scaleId, obstacle.noteIndex);
+      this.callbacks.onSelectedObstacleChange({
+        id: obstacle.id,
+        name: obstacle.name,
+        noteLabel: note.label,
+        noteColor: obstacle.color,
+        isSpinner: obstacle.spinSpeed !== 0,
+      });
     } else {
       this.selectionRing.visible = false;
       this.callbacks.onSelectedObstacleChange(null);
@@ -1009,6 +1172,25 @@ export class WorldController {
     this.accumulator += frameDt;
     let substeps = 0;
     while (this.accumulator >= fixedStep && substeps < 3) {
+      for (const entity of this.entitiesById.values()) {
+        if (
+          entity.kind === 'obstacle' &&
+          entity.spinSpeed !== 0 &&
+          this.draggingObstacle?.id !== entity.id
+        ) {
+          entity.rotZ += entity.spinSpeed * fixedStep;
+          const p = entity.mesh.position;
+          this.jolt.moveKinematic(
+            entity.handle,
+            { x: p.x, y: p.y, z: p.z },
+            entity.rotX,
+            entity.rotZ,
+            fixedStep
+          );
+          entity.mesh.rotation.set(entity.rotX, 0, entity.rotZ);
+        }
+      }
+
       const events = this.jolt.step(fixedStep);
       this.processCollisions(events, nowMs);
       this.accumulator -= fixedStep;

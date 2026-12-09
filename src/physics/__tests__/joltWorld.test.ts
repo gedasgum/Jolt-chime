@@ -53,4 +53,25 @@ describe('JoltWorld', () => {
 
     world.dispose();
   });
+
+  it('spins kinematic paddle and bats falling dynamic ball laterally', async () => {
+    const world = await JoltWorld.create();
+    const spinner = world.createKinematicBoxBody([1.65, 0.12, 0.72], { x: 0, y: 0, z: 0 }, 0, 0.92);
+    const ball = world.createSphereBody(0.42, { x: 0.9, y: 1.5, z: 0 }, 0.88, 1.0, true);
+
+    const events = [];
+    let rotZ = 0;
+    const dt = 1 / 60;
+    for (let i = 0; i < 60; i += 1) {
+      rotZ += 3.2 * dt;
+      world.moveKinematic(spinner, { x: 0, y: 0, z: 0 }, 0, rotZ, dt);
+      events.push(...world.step(dt));
+    }
+
+    const vel = world.getLinearVelocity(ball);
+    expect(events.length).toBeGreaterThan(0);
+    expect(Math.abs(vel.x)).toBeGreaterThan(0.2);
+
+    world.dispose();
+  });
 });

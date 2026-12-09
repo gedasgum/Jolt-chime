@@ -1,8 +1,15 @@
 import { CATALOG, CatalogItem, ShapeKind, ToolMode } from '../core/catalog';
+import {
+  SavedCourseV1,
+  decodeCourseCode,
+  encodeCourseCode,
+  listSavedCourses,
+  saveCourseToStorage,
+} from '../core/courseStorage';
 import { ScaleId } from '../core/music';
 import { SynthEngine } from '../audio/synthEngine';
 import { COURSE_PRESETS, CoursePresetId } from '../scene/stageBuilder';
-import { WorldController } from '../scene/worldController';
+import { ObstacleSelectionInfo, WorldController } from '../scene/worldController';
 
 function shapeIconSvg(shape: ShapeKind, color: string): string {
   switch (shape) {
@@ -14,6 +21,8 @@ function shapeIconSvg(shape: ShapeKind, color: string): string {
       return `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="${color}" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="3" /></svg>`;
     case 'pad':
       return `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="${color}" stroke-width="1.8" aria-hidden="true"><path d="M4 15h16M7 11l5-5 5 5" /></svg>`;
+    case 'spinner':
+      return `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="${color}" stroke-width="1.8" aria-hidden="true"><line x1="4" y1="12" x2="20" y2="12" /><circle cx="12" cy="12" r="3" /></svg>`;
   }
 }
 
@@ -35,11 +44,19 @@ export class HudController {
   private readonly audioLabelEl: HTMLElement;
   private readonly selectionPill: HTMLElement;
   private readonly selectionNameEl: HTMLElement;
+  private readonly selectionNoteEl: HTMLElement;
+  private readonly rotateSelectedLabelEl: HTMLElement;
   private readonly rainBtn: HTMLButtonElement;
   private readonly courseSelect: HTMLSelectElement;
   private readonly scaleSelect: HTMLSelectElement;
   private readonly gravitySlider: HTMLInputElement;
   private readonly gravityValue: HTMLElement;
+  private readonly saveCourseForm: HTMLFormElement;
+  private readonly saveCourseNameInput: HTMLInputElement;
+  private readonly codePanel: HTMLFormElement;
+  private readonly codeInput: HTMLTextAreaElement;
+  private readonly codeActionBtn: HTMLButtonElement;
+  private readonly customStatusEl: HTMLElement;
 
   private activeItemId = 'bouncy-ball';
   private activeTool: ToolMode = 'spawn';
@@ -47,6 +64,9 @@ export class HudController {
   private autoRain = false;
   private notesEnabled = true;
   private lastMusicalScale: ScaleId = 'pentatonic';
+  private savedCourses: SavedCourseV1[] = [];
+  private activeCourseSelectValue = 'chime-cascade';
+  private codePanelMode: 'export' | 'import' = 'export';
 
   constructor(world: WorldController, synth: SynthEngine) {
     this.world = world;
@@ -65,12 +85,21 @@ export class HudController {
     this.audioLabelEl = this.requireEl('audio-label');
     this.selectionPill = this.requireEl('selection-pill');
     this.selectionNameEl = this.requireEl('selection-name');
+    this.selectionNoteEl = this.requireEl('selection-note');
+    this.rotateSelectedLabelEl = this.requireEl('rotate-selected-label');
     this.rainBtn = this.requireEl('rain-btn');
     this.courseSelect = this.requireEl<HTMLSelectElement>('course-select');
     this.scaleSelect = this.requireEl<HTMLSelectElement>('scale-select');
     this.gravitySlider = this.requireEl<HTMLInputElement>('gravity-slider');
     this.gravityValue = this.requireEl('gravity-value');
+    this.saveCourseForm = this.requireEl<HTMLFormElement>('save-course-form');
+    this.saveCourseNameInput = this.requireEl<HTMLInputElement>('save-course-name');
+    this.codePanel = this.requireEl<HTMLFormElement>('code-panel');
+    this.codeInput = this.requireEl<HTMLTextAreaElement>('course-code-input');
+    this.codeActionBtn = this.requireEl<HTMLButtonElement>('code-action-btn');
+    this.customStatusEl = this.requireEl('custom-status');
 
+    this.savedCourses = listSavedCourses(window.localStorage);
     this.renderCourseMenu();
     this.renderItemMenu();
     this.bindControls();
@@ -85,23 +114,58 @@ export class HudController {
 
   private renderCourseMenu(): void {
     this.courseSelect.innerHTML = '';
+
+    const presetGroup = document.createElement('optgroup');
+    presetGroup.label = 'Presets';
     for (const preset of COURSE_PRESETS) {
       const option = document.createElement('option');
       option.value = preset.id;
       option.textContent = preset.name;
-      this.courseSelect.appendChild(option);
+      presetGroup.appendChild(option);
     }
-    this.courseSelect.value = this.world.getCurrentCourseId();
+    this.courseSelect.appendChild(presetGroup);
+
+    if (this.savedCourses.length > 0) {
+      const customGroup = document.createElement('optgroup');
+      customGroup.label = 'Custom Saved';
+      for (const saved of this.savedCourses) {
+        const option = document.createElement('option');
+        option.value = `custom:${saved.name}`;
+        option.textContent = saved.name;
+        customGroup.appendChild(option);
+      }
+      this.courseSelect.appendChild(customGroup);
+    }
+
+    this.courseSelect.value = this.activeCourseSelectValue;
   }
 
   private selectCourse(id: CoursePresetId): void {
     void this.synth.unlock();
     const preset = this.world.loadCourse(id);
+    this.activeCourseSelectValue = preset.id;
     this.courseSelect.value = preset.id;
     this.lastMusicalScale = preset.defaultScale;
     this.scaleSelect.value = this.notesEnabled ? preset.defaultScale : 'off';
     this.gravitySlider.value = String(preset.defaultGravity);
     this.gravityValue.textContent = preset.defaultGravity.toFixed(1);
+  }
+
+  private loadSavedCourse(saved: SavedCourseV1): void {
+    void this.synth.unlock();
+    this.world.loadCustomCourse(saved);
+    this.activeCourseSelectValue = `custom:${saved.name}`;
+    this.courseSelect.value = this.activeCourseSelectValue;
+    this.lastMusicalScale = saved.scale;
+    this.scaleSelect.value = this.notesEnabled ? saved.scale : 'off';
+    this.gravitySlider.value = String(saved.gravity);
+    this.gravityValue.textContent = saved.gravity.toFixed(1);
+  }
+
+  private showCustomStatus(msg: string, isError = false): void {
+    this.customStatusEl.textContent = msg;
+    this.customStatusEl.classList.toggle('is-error', isError);
+    this.customStatusEl.classList.remove('is-hidden');
   }
 
   private setNotesEnabled(enabled: boolean): void {
@@ -212,7 +276,16 @@ export class HudController {
     });
 
     this.courseSelect.addEventListener('change', () => {
-      this.selectCourse(this.courseSelect.value as CoursePresetId);
+      const val = this.courseSelect.value;
+      if (val.startsWith('custom:')) {
+        const targetName = val.slice('custom:'.length);
+        const found = this.savedCourses.find((c) => c.name === targetName);
+        if (found) {
+          this.loadSavedCourse(found);
+        }
+        return;
+      }
+      this.selectCourse(val as CoursePresetId);
     });
 
     this.scaleSelect.addEventListener('change', () => {
@@ -257,6 +330,16 @@ export class HudController {
       this.world.resetStage();
     });
 
+    this.requireEl('pitch-down-btn').addEventListener('click', () => {
+      void this.synth.unlock();
+      this.world.shiftSelectedObstaclePitch(-1);
+    });
+
+    this.requireEl('pitch-up-btn').addEventListener('click', () => {
+      void this.synth.unlock();
+      this.world.shiftSelectedObstaclePitch(1);
+    });
+
     this.requireEl('rotate-selected-btn').addEventListener('click', () => {
       this.world.rotateSelected();
     });
@@ -264,13 +347,113 @@ export class HudController {
     this.requireEl('delete-selected-btn').addEventListener('click', () => {
       this.world.deleteSelectedObstacle();
     });
+
+    this.requireEl('save-course-btn').addEventListener('click', () => {
+      this.codePanel.classList.add('is-hidden');
+      this.saveCourseForm.classList.remove('is-hidden');
+      this.saveCourseNameInput.value = '';
+      this.saveCourseNameInput.focus();
+    });
+
+    this.requireEl('save-course-cancel').addEventListener('click', () => {
+      this.saveCourseForm.classList.add('is-hidden');
+    });
+
+    this.saveCourseForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = this.saveCourseNameInput.value.trim();
+      if (!name) {
+        this.showCustomStatus('Enter a course name.', true);
+        return;
+      }
+      const exported = this.world.exportCurrentCourse(name);
+      this.savedCourses = saveCourseToStorage(window.localStorage, exported);
+      this.activeCourseSelectValue = `custom:${exported.name}`;
+      this.renderCourseMenu();
+      this.saveCourseForm.classList.add('is-hidden');
+      this.showCustomStatus(`Saved "${exported.name}".`);
+    });
+
+    this.requireEl('export-course-btn').addEventListener('click', () => {
+      const baseName = this.activeCourseSelectValue.startsWith('custom:')
+        ? this.activeCourseSelectValue.slice('custom:'.length)
+        : this.world.getCurrentCourseId();
+      const exported = this.world.exportCurrentCourse(baseName);
+      const code = encodeCourseCode(exported);
+      this.saveCourseForm.classList.add('is-hidden');
+      this.codePanelMode = 'export';
+      this.codeInput.readOnly = true;
+      this.codeInput.value = code;
+      this.codeActionBtn.textContent = 'Copy';
+      this.codePanel.classList.remove('is-hidden');
+      this.codeInput.focus();
+      this.codeInput.select();
+      void this.copyShareCode(code, `Copied share code for "${exported.name}".`, 'Code ready — copy from box.');
+    });
+
+    this.requireEl('import-course-btn').addEventListener('click', () => {
+      this.saveCourseForm.classList.add('is-hidden');
+      this.codePanelMode = 'import';
+      this.codeInput.readOnly = false;
+      this.codeInput.value = '';
+      this.codeActionBtn.textContent = 'Load';
+      this.codePanel.classList.remove('is-hidden');
+      this.codeInput.focus();
+    });
+
+    this.requireEl('code-close-btn').addEventListener('click', () => {
+      this.codePanel.classList.add('is-hidden');
+    });
+
+    this.codePanel.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (this.codePanelMode === 'export') {
+        this.codeInput.focus();
+        this.codeInput.select();
+        void this.copyShareCode(
+          this.codeInput.value,
+          'Copied share code.',
+          'Copy from box (Ctrl+C).',
+        );
+        return;
+      }
+      try {
+        const parsed = decodeCourseCode(this.codeInput.value);
+        this.savedCourses = saveCourseToStorage(window.localStorage, parsed);
+        this.activeCourseSelectValue = `custom:${parsed.name}`;
+        this.renderCourseMenu();
+        this.loadSavedCourse(parsed);
+        this.codePanel.classList.add('is-hidden');
+        this.showCustomStatus(`Loaded "${parsed.name}".`);
+      } catch (err) {
+        this.showCustomStatus(err instanceof Error ? err.message : 'Invalid course code', true);
+      }
+    });
+  }
+
+  private async copyShareCode(
+    code: string,
+    copiedMessage: string,
+    fallbackMessage: string,
+  ): Promise<void> {
+    if (!navigator.clipboard?.writeText) {
+      this.showCustomStatus(fallbackMessage);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(code);
+      this.showCustomStatus(copiedMessage);
+    } catch {
+      this.showCustomStatus(fallbackMessage);
+    }
   }
 
   private bindKeyboard(): void {
     window.addEventListener('keydown', (e) => {
       if (
         e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLSelectElement
+        e.target instanceof HTMLSelectElement ||
+        e.target instanceof HTMLTextAreaElement
       ) {
         return;
       }
@@ -281,6 +464,12 @@ export class HudController {
         this.setToolMode('select');
       } else if (e.key === 'r' || e.key === 'R') {
         this.world.rotateSelected();
+      } else if (e.key === '-' || e.key === '_') {
+        void this.synth.unlock();
+        this.world.shiftSelectedObstaclePitch(-1);
+      } else if (e.key === '=' || e.key === '+') {
+        void this.synth.unlock();
+        this.world.shiftSelectedObstaclePitch(1);
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         this.world.deleteSelectedObstacle();
       } else if (e.key === '[') {
@@ -316,12 +505,14 @@ export class HudController {
     this.noteDotEl.style.boxShadow = `0 0 10px ${color}`;
   }
 
-  updateSelectedObstacle(selection: { id: number; name: string } | null): void {
+  updateSelectedObstacle(selection: ObstacleSelectionInfo | null): void {
     if (!selection || this.activeTool !== 'select') {
       this.selectionPill.classList.add('is-hidden');
       return;
     }
     this.selectionNameEl.textContent = selection.name;
+    this.selectionNoteEl.textContent = selection.noteLabel;
+    this.rotateSelectedLabelEl.textContent = selection.isSpinner ? 'Flip Spin (R)' : 'Rotate (R)';
     this.selectionPill.classList.remove('is-hidden');
   }
 }

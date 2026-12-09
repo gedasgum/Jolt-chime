@@ -2,14 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { CATALOG, getCatalogItem } from '../catalog';
 
 describe('catalog', () => {
-  it('defines 5 toys and 3 placeable obstacles with unique ids', () => {
+  it('defines 5 toys and 4 placeable obstacles with unique ids', () => {
     const toys = CATALOG.filter((item) => item.category === 'toy');
     const obstacles = CATALOG.filter((item) => item.category === 'obstacle');
     const ids = new Set(CATALOG.map((item) => item.id));
 
     expect(toys).toHaveLength(5);
-    expect(obstacles).toHaveLength(3);
+    expect(obstacles).toHaveLength(4);
     expect(ids.size).toBe(CATALOG.length);
+
+    const spinner = getCatalogItem('spinner-paddle');
+    expect(spinner.spinSpeed).toBeGreaterThan(0);
   });
 
   it('has valid physics bounds on every item', () => {
