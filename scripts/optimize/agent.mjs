@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { GoogleGenAI } from '@google/genai';
+
+export class EditValidationError extends Error {}
 
 function parseArgs(argv) {
   const args = {};
@@ -15,11 +18,11 @@ function parseArgs(argv) {
   return args;
 }
 
-function normRel(p) {
+export function normRel(p) {
   return p.replace(/\\/g, '/').replace(/^\.\//, '');
 }
 
-function isAllowedPath(relPath, config) {
+export function isAllowedPath(relPath, config) {
   const norm = normRel(relPath);
   if (config.blockedPaths.some((b) => norm === normRel(b) || norm.startsWith(normRel(b)))) {
     return false;
@@ -54,6 +57,68 @@ function sanitizeSlug(slug) {
   );
 }
 
+export function parseJsonResponse(rawText) {
+  const trimmed = String(rawText ?? '').trim();
+  const fenced = trimmed.match(/^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```$/i);
+  const jsonText = fenced ? fenced[1].trim() : trimmed;
+  return JSON.parse(jsonText);
+}
+
+export function stageEdits(edits, root, config) {
+  if (!Array.isArray(edits) || edits.length === 0) {
+    throw new EditValidationError('Gemini returned zero edits');
+  }
+
+  const uniqueFiles = new Set(edits.map((e) => normRel(e.path)));
+  if (uniqueFiles.size > config.maxFilesPerPr) {
+    throw new EditValidationError(
+      `Proposal touched ${uniqueFiles.size} files, exceeding maxFilesPerPr (${config.maxFilesPerPr})`,
+    );
+  }
+
+  const staged = new Map();
+  const useCrlfByFile = new Map();
+
+  for (const edit of edits) {
+    const rel = normRel(edit.path);
+    if (!isAllowedPath(rel, config)) {
+      throw new EditValidationError(`Edit path rejected by allowlist/blocklist: ${rel}`);
+    }
+    const full = path.join(root, rel);
+    if (!fs.existsSync(full)) {
+      throw new EditValidationError(`Target file does not exist: ${rel}`);
+    }
+
+    let currentNormalized;
+    if (staged.has(rel)) {
+      currentNormalized = staged.get(rel);
+    } else {
+      const raw = fs.readFileSync(full, 'utf8');
+      useCrlfByFile.set(rel, raw.includes('\r\n'));
+      currentNormalized = raw.replace(/\r\n/g, '\n');
+    }
+
+    const targetNorm = typeof edit.target === 'string' ? edit.target.replace(/\r\n/g, '\n') : '';
+    const replacementNorm =
+      typeof edit.replacement === 'string' ? edit.replacement.replace(/\r\n/g, '\n') : '';
+
+    if (!targetNorm || currentNormalized.split(targetNorm).length - 1 !== 1) {
+      throw new EditValidationError(`Target substring missing or non-unique in ${rel}`);
+    }
+
+    staged.set(
+      rel,
+      currentNormalized.replace(targetNorm, () => replacementNorm),
+    );
+  }
+
+  const finalFiles = new Map();
+  for (const [rel, textLf] of staged.entries()) {
+    finalFiles.set(rel, useCrlfByFile.get(rel) ? textLf.replace(/\n/g, '\r\n') : textLf);
+  }
+  return finalFiles;
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const root = process.cwd();
@@ -80,7 +145,7 @@ async function main() {
     'For every edit, `target` must match an exact verbatim substring that occurs ONCE in the current file, and `replacement` must be complete, valid TypeScript/HTML/CSS.',
   ].join('\n');
 
-  const userPrompt = [
+  const basePrompt = [
     '## Lighthouse & Runtime Snapshot',
     JSON.stringify(
       {
@@ -127,58 +192,53 @@ async function main() {
   };
 
   const ai = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
-  const interaction = await ai.interactions.create({
-    model: config.model,
-    system_instruction: systemInstruction,
-    input: [
-      {
-        type: 'user_input',
-        content: [
-          { type: 'text', text: userPrompt },
-          { type: 'image', data: desktopB64, mime_type: 'image/png' },
-          { type: 'image', data: mobileB64, mime_type: 'image/png' },
-        ],
+  const maxAttempts = 2;
+  let lastRetryReason = null;
+  let proposal = null;
+  let staged = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const promptWithFeedback =
+      lastRetryReason === null
+        ? basePrompt
+        : `${basePrompt}\n\n## Retry Feedback (Previous attempt failed validation)\nFix this error and return valid JSON with exact unique \`target\` substrings:\n${lastRetryReason}`;
+
+    const interaction = await ai.interactions.create({
+      model: config.model,
+      system_instruction: systemInstruction,
+      input: [
+        {
+          type: 'user_input',
+          content: [
+            { type: 'text', text: promptWithFeedback },
+            { type: 'image', data: desktopB64, mime_type: 'image/png' },
+            { type: 'image', data: mobileB64, mime_type: 'image/png' },
+          ],
+        },
+      ],
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema,
       },
-    ],
-    response_format: {
-      type: 'text',
-      mime_type: 'application/json',
-      schema,
-    },
-    store: false,
-  });
+      store: false,
+    });
 
-  if (!interaction.output_text) {
-    throw new Error('Gemini interaction returned empty output_text');
-  }
-
-  const proposal = JSON.parse(interaction.output_text);
-  const edits = Array.isArray(proposal.edits) ? proposal.edits : [];
-  if (edits.length === 0) {
-    throw new Error('Gemini returned zero edits');
-  }
-
-  const uniqueFiles = new Set(edits.map((e) => normRel(e.path)));
-  if (uniqueFiles.size > config.maxFilesPerPr) {
-    throw new Error(`Proposal touched ${uniqueFiles.size} files, exceeding maxFilesPerPr (${config.maxFilesPerPr})`);
-  }
-
-  // Validate every edit before writing any file
-  const staged = new Map();
-  for (const edit of edits) {
-    const rel = normRel(edit.path);
-    if (!isAllowedPath(rel, config)) {
-      throw new Error(`Edit path rejected by allowlist/blocklist: ${rel}`);
+    try {
+      if (!interaction.output_text) {
+        throw new EditValidationError('Gemini interaction returned empty output_text');
+      }
+      proposal = parseJsonResponse(interaction.output_text);
+      staged = stageEdits(proposal.edits, root, config);
+      break;
+    } catch (err) {
+      const isRetryableValidation = err instanceof EditValidationError || err instanceof SyntaxError;
+      if (!isRetryableValidation || attempt >= maxAttempts) {
+        throw err;
+      }
+      lastRetryReason = err.message;
+      console.warn(`Attempt ${attempt} failed validation (${err.message}); retrying once...`);
     }
-    const full = path.join(root, rel);
-    if (!fs.existsSync(full)) {
-      throw new Error(`Target file does not exist: ${rel}`);
-    }
-    const current = staged.has(rel) ? staged.get(rel) : fs.readFileSync(full, 'utf8');
-    if (!edit.target || current.split(edit.target).length - 1 !== 1) {
-      throw new Error(`Target substring missing or non-unique in ${rel}`);
-    }
-    staged.set(rel, current.replace(edit.target, edit.replacement));
   }
 
   for (const [rel, updatedText] of staged.entries()) {
@@ -196,10 +256,15 @@ async function main() {
     filesChanged: Array.from(staged.keys()),
   };
   fs.writeFileSync(planPath, JSON.stringify(planOut, null, 2));
-  console.log(`Applied ${edits.length} edit(s) across ${planOut.filesChanged.join(', ')}`);
+  console.log(`Applied ${proposal.edits.length} edit(s) across ${planOut.filesChanged.join(', ')}`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+const isEntryPoint =
+  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+if (isEntryPoint) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

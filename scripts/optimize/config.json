@@ -1,5 +1,5 @@
 {
-  "model": "gemini-4-carbon",
+  "model": "gemini-4-hydrogen",
   "url": "http://127.0.0.1:4173",
   "buildCommand": "npm run build",
   "testCommand": "npm test",
