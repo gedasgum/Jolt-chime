@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@vercel/speed-insights": "^2.1.1",
     "jolt-physics": "^1.0.0",
     "three": "^0.185.1"
   },

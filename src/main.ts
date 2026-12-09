@@ -1,8 +1,12 @@
 import './styles/main.css';
+import { injectSpeedInsights } from '@vercel/speed-insights';
 import { SynthEngine } from './audio/synthEngine';
 import { JoltWorld } from './physics/joltWorld';
 import { WorldController } from './scene/worldController';
 import { HudController } from './ui/hudController';
+
+// Initialize Vercel Speed Insights
+injectSpeedInsights();
 
 async function bootstrap(): Promise<void> {
   const viewport = document.getElementById('viewport');
