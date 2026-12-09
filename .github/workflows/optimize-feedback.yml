@@ -1,0 +1,64 @@
+name: Log Optimization Feedback
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  record:
+    if: contains(github.event.pull_request.labels.*.name, 'ai-optimize')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout default branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Append outcome to OPTIMIZATION_LOG.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_MERGED: ${{ github.event.pull_request.merged }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          node - <<'EOF'
+          const { execSync } = require('node:child_process');
+          const fs = require('node:fs');
+
+          const outcome = process.env.PR_MERGED === 'true' ? 'MERGED' : 'REJECTED';
+          const date = new Date().toISOString().slice(0, 10);
+          const body = process.env.PR_BODY || '';
+          const catMatch = body.match(/\*\*Category:\*\*\s*`([^`]+)`/);
+          const hypMatch = body.match(/\*\*Hypothesis:\*\*\s*(.+)/);
+          const category = catMatch ? catMatch[1] : 'general';
+          const hypothesis = (hypMatch ? hypMatch[1] : process.env.PR_TITLE || 'Unknown').replace(/\|/g, '/').trim();
+
+          let note = outcome === 'MERGED' ? 'Approved in PR #' + process.env.PR_NUMBER : 'Closed without merge in PR #' + process.env.PR_NUMBER;
+          try {
+            const commentsJson = execSync(
+              `gh pr view ${process.env.PR_NUMBER} --json comments,reviews`,
+              { encoding: 'utf8' }
+            );
+            const parsed = JSON.parse(commentsJson);
+            const humanTexts = [
+              ...(parsed.comments || []).filter((c) => c.author?.login !== 'github-actions').map((c) => c.body),
+              ...(parsed.reviews || []).filter((r) => r.author?.login !== 'github-actions' && r.body).map((r) => r.body),
+            ].filter(Boolean);
+            if (humanTexts.length > 0) {
+              note = humanTexts[humanTexts.length - 1].replace(/[\r\n|]+/g, ' ').trim().slice(0, 140);
+            }
+          } catch {}
+
+          const row = `| ${date} | ${outcome} | ${category} | ${hypothesis} | see PR #${process.env.PR_NUMBER} | ${note} |\n`;
+          fs.appendFileSync('OPTIMIZATION_LOG.md', row, 'utf8');
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add OPTIMIZATION_LOG.md
+          git commit -m "chore(opt): log PR #${{ github.event.pull_request.number }} outcome [skip ci]"
+          git push

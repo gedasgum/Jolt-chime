@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Jolt Chime — 3D Physics Music Sandbox</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syncopate:wght@700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app" class="studio-shell">
+      <div id="viewport" class="viewport-stage" aria-label="3D Physics Musical Stage"></div>
+
+      <div id="loading-overlay" class="loading-overlay" role="status" aria-live="polite">
+        <div class="loading-card">
+          <div class="loading-spinner" aria-hidden="true"></div>
+          <p class="loading-title">INITIALIZING JOLT PHYSICS</p>
+          <p class="loading-sub">Loading WebAssembly rigid-body engine...</p>
+        </div>
+      </div>
+
+      <header class="hud-topbar" role="toolbar" aria-label="Primary tools and status">
+        <div class="brand-group">
+          <button
+            id="menu-toggle-btn"
+            class="icon-btn"
+            type="button"
+            aria-label="Toggle item menu"
+            aria-expanded="true"
+            aria-controls="item-drawer"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <div class="brand-text">
+            <span class="brand-title">JOLT CHIME</span>
+            <span class="brand-tag">JOLT PHYSICS</span>
+          </div>
+        </div>
+
+        <div class="tool-switcher" role="group" aria-label="Interaction mode">
+          <button
+            id="tool-spawn-btn"
+            class="tool-btn is-active"
+            type="button"
+            aria-pressed="true"
+            title="Spawn selected item (Shortcut: 1)"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <line x1="12" y1="8" x2="12" y2="16" />
+              <line x1="8" y1="12" x2="16" y2="12" />
+            </svg>
+            <span>Spawn</span>
+            <kbd>1</kbd>
+          </button>
+
+          <button
+            id="tool-select-btn"
+            class="tool-btn"
+            type="button"
+            aria-pressed="false"
+            title="Pick up, drag, and fling objects (Shortcut: 2)"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 3l14 9-6.5 1.5L10 20 5 3z" />
+            </svg>
+            <span>Select / Grab</span>
+            <kbd>2</kbd>
+          </button>
+        </div>
+
+        <div class="status-group">
+          <div class="status-pill" aria-live="polite" title="Last triggered note">
+            <span id="note-dot" class="note-dot" aria-hidden="true"></span>
+            <span class="status-label">NOTE</span>
+            <span id="note-readout" class="status-value">--</span>
+          </div>
+
+          <div class="status-pill" title="Active balls and cubes in physics world">
+            <span class="status-label">ACTIVE</span>
+            <span id="active-count" class="status-value">0</span>
+          </div>
+
+          <button
+            id="audio-toggle-btn"
+            class="pill-btn"
+            type="button"
+            aria-pressed="true"
+            aria-label="Toggle audio synth"
+          >
+            <svg id="audio-icon-on" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+            </svg>
+            <svg id="audio-icon-off" class="is-hidden" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <line x1="23" y1="9" x2="17" y2="15" />
+              <line x1="17" y1="9" x2="23" y2="15" />
+            </svg>
+            <span id="audio-label">Audio On</span>
+          </button>
+        </div>
+      </header>
+
+      <aside id="item-drawer" class="item-drawer" aria-label="Item menu">
+        <div class="drawer-header">
+          <h2 class="drawer-title">ITEMS</h2>
+          <span class="drawer-hint">Pick item, click stage</span>
+        </div>
+
+        <section class="drawer-section" aria-labelledby="toys-heading">
+          <h3 id="toys-heading" class="section-heading">TOYS</h3>
+          <div id="toys-list" class="item-list" role="group" aria-label="Dynamic physics toys"></div>
+        </section>
+
+        <section class="drawer-section" aria-labelledby="obstacles-heading">
+          <h3 id="obstacles-heading" class="section-heading">OBSTACLES</h3>
+          <div id="obstacles-list" class="item-list" role="group" aria-label="Placeable stage obstacles"></div>
+        </section>
+
+        <div class="drawer-footer">
+          <p class="controls-hint">
+            Left-click: Spawn / Grab · Right-drag: Orbit · Scroll: Zoom · Space: Quick Drop · [ / ]: Switch Course
+          </p>
+        </div>
+      </aside>
+
+      <div id="selection-pill" class="selection-pill is-hidden" role="region" aria-label="Selected obstacle actions">
+        <span id="selection-name" class="selection-name">Chime Ramp</span>
+        <button id="rotate-selected-btn" class="pill-btn" type="button" title="Rotate 15 degrees (R)">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="23 4 23 10 17 10" />
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+          </svg>
+          <span>Rotate (R)</span>
+        </button>
+        <button id="delete-selected-btn" class="pill-btn is-danger" type="button" title="Delete obstacle (Del)">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="3 6 5 6 21 6" />
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+            <path d="M10 11v6M14 11v6" />
+          </svg>
+          <span>Delete</span>
+        </button>
+      </div>
+
+      <footer class="hud-bottomdock" role="region" aria-label="Physics and music controls">
+        <label class="dock-control">
+          <span class="dock-label">COURSE</span>
+          <select id="course-select" class="dock-select" aria-label="Preset course"></select>
+        </label>
+
+        <label class="dock-control">
+          <span class="dock-label">SCALE</span>
+          <select id="scale-select" class="dock-select" aria-label="Musical scale">
+            <option value="pentatonic">Pentatonic</option>
+            <option value="lydian">Lydian</option>
+            <option value="hirajoshi">Hirajoshi</option>
+            <option value="minor">Minor</option>
+          </select>
+        </label>
+
+        <label class="dock-control dock-slider-wrap">
+          <span class="dock-label">GRAVITY <strong id="gravity-value">-14.0</strong></span>
+          <input
+            id="gravity-slider"
+            class="dock-slider"
+            type="range"
+            min="-25"
+            max="0"
+            step="0.5"
+            value="-14"
+            aria-label="Gravity"
+          />
+        </label>
+
+        <label class="dock-control dock-slider-wrap">
+          <span class="dock-label">BOUNCE <strong id="bounce-value">0.85</strong></span>
+          <input
+            id="bounce-slider"
+            class="dock-slider"
+            type="range"
+            min="0.30"
+            max="0.98"
+            step="0.02"
+            value="0.85"
+            aria-label="Bounciness"
+          />
+        </label>
+
+        <div class="dock-actions">
+          <button id="rain-btn" class="pill-btn" type="button" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M16 13v8M8 13v8M12 15v8M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25" />
+            </svg>
+            <span>Auto-Rain</span>
+          </button>
+
+          <button id="clear-toys-btn" class="pill-btn" type="button">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <line x1="9" y1="9" x2="15" y2="15" />
+              <line x1="15" y1="9" x2="9" y2="15" />
+            </svg>
+            <span>Clear Toys</span>
+          </button>
+
+          <button id="reset-stage-btn" class="pill-btn is-danger" type="button">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <polyline points="3 3 3 8 8 8" />
+            </svg>
+            <span>Reset Stage</span>
+          </button>
+        </div>
+      </footer>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

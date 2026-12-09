@@ -1,0 +1,32 @@
+{
+  "model": "gemini-4-argon",
+  "url": "http://127.0.0.1:4173",
+  "buildCommand": "npm run build",
+  "testCommand": "npm test",
+  "startCommand": "npm run preview -- --host 127.0.0.1 --port 4173 --strictPort",
+  "startupTimeoutMs": 30000,
+  "lighthouseRuns": 2,
+  "maxRegressionPoints": 2,
+  "gatedCategories": ["accessibility", "best-practices", "seo"],
+  "maxFilesPerPr": 3,
+  "maxSourceChars": 90000,
+  "safePaths": [
+    "index.html",
+    "src/styles/main.css",
+    "src/ui/hudController.ts",
+    "src/scene/stageBuilder.ts",
+    "src/scene/rippleSystem.ts",
+    "src/core/catalog.ts",
+    "src/core/music.ts",
+    "src/audio/synthEngine.ts"
+  ],
+  "blockedPaths": [
+    ".github/",
+    "scripts/optimize/",
+    "package.json",
+    "package-lock.json",
+    "tsconfig.json",
+    "vite.config.ts",
+    "src/physics/joltWorld.ts"
+  ]
+}

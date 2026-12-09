@@ -1,0 +1,81 @@
+name: Self-Optimize Jolt Chime
+
+on:
+  schedule:
+    - cron: '0 9 * * 0'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  optimize:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check for existing open optimization PR
+        id: pr_check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          OPEN_COUNT=$(gh pr list --label ai-optimize --state open --json number --jq 'length')
+          echo "open_count=$OPEN_COUNT"
+          if [ "$OPEN_COUNT" -gt 0 ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js
+        if: steps.pr_check.outputs.skip != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        if: steps.pr_check.outputs.skip != 'true'
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        if: steps.pr_check.outputs.skip != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Measure baseline
+        if: steps.pr_check.outputs.skip != 'true'
+        run: node scripts/optimize/measure.mjs --out /tmp/opt-before.json --screenshots-dir /tmp/opt-before-shots
+
+      - name: Run Gemini optimizer agent
+        if: steps.pr_check.outputs.skip != 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node scripts/optimize/agent.mjs --metrics /tmp/opt-before.json --plan /tmp/opt-plan.json
+
+      - name: Verify tests, build, and regression gates
+        if: steps.pr_check.outputs.skip != 'true'
+        run: node scripts/optimize/verify.mjs --before /tmp/opt-before.json --after /tmp/opt-after.json --plan /tmp/opt-plan.json --pr-body /tmp/pr-body.md
+
+      - name: Open optimization PR
+        if: steps.pr_check.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No workspace changes to commit."
+            exit 0
+          fi
+          SLUG=$(node -e "const p=require('/tmp/opt-plan.json'); console.log(p.slug);")
+          TITLE=$(node -e "const p=require('/tmp/opt-plan.json'); console.log(p.title);")
+          DATE=$(date -u +%Y-%m-%d)
+          BRANCH="ai/opt-${DATE}-${SLUG}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add -A
+          git commit -m "$TITLE"
+          git push -u origin "$BRANCH"
+          gh label create ai-optimize --color 0e8a16 --description "Automated Jolt Chime optimization PR" || true
+          gh pr create --base "${{ github.event.repository.default_branch }}" --head "$BRANCH" --title "$TITLE" --label ai-optimize --body-file /tmp/pr-body.md
