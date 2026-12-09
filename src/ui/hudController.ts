@@ -2,6 +2,7 @@ import { CATALOG, CatalogItem, ShapeKind, ToolMode } from '../core/catalog';
 import {
   SavedCourseV1,
   decodeCourseCode,
+  deleteSavedCourse,
   encodeCourseCode,
   listSavedCourses,
   saveCourseToStorage,
@@ -56,6 +57,7 @@ export class HudController {
   private readonly codePanel: HTMLFormElement;
   private readonly codeInput: HTMLTextAreaElement;
   private readonly codeActionBtn: HTMLButtonElement;
+  private readonly deleteCourseBtn: HTMLButtonElement;
   private readonly customStatusEl: HTMLElement;
 
   private activeItemId = 'bouncy-ball';
@@ -97,6 +99,7 @@ export class HudController {
     this.codePanel = this.requireEl<HTMLFormElement>('code-panel');
     this.codeInput = this.requireEl<HTMLTextAreaElement>('course-code-input');
     this.codeActionBtn = this.requireEl<HTMLButtonElement>('code-action-btn');
+    this.deleteCourseBtn = this.requireEl<HTMLButtonElement>('delete-course-btn');
     this.customStatusEl = this.requireEl('custom-status');
 
     this.savedCourses = listSavedCourses(window.localStorage);
@@ -138,6 +141,17 @@ export class HudController {
     }
 
     this.courseSelect.value = this.activeCourseSelectValue;
+    this.updateDeleteCourseButton();
+  }
+
+  private updateDeleteCourseButton(): void {
+    if (this.activeCourseSelectValue.startsWith('custom:')) {
+      const name = this.activeCourseSelectValue.slice('custom:'.length);
+      this.deleteCourseBtn.textContent = `Delete "${name}"`;
+      this.deleteCourseBtn.classList.remove('is-hidden');
+      return;
+    }
+    this.deleteCourseBtn.classList.add('is-hidden');
   }
 
   private selectCourse(id: CoursePresetId): void {
@@ -149,6 +163,7 @@ export class HudController {
     this.scaleSelect.value = this.notesEnabled ? preset.defaultScale : 'off';
     this.gravitySlider.value = String(preset.defaultGravity);
     this.gravityValue.textContent = preset.defaultGravity.toFixed(1);
+    this.updateDeleteCourseButton();
   }
 
   private loadSavedCourse(saved: SavedCourseV1): void {
@@ -160,6 +175,7 @@ export class HudController {
     this.scaleSelect.value = this.notesEnabled ? saved.scale : 'off';
     this.gravitySlider.value = String(saved.gravity);
     this.gravityValue.textContent = saved.gravity.toFixed(1);
+    this.updateDeleteCourseButton();
   }
 
   private showCustomStatus(msg: string, isError = false): void {
@@ -403,6 +419,17 @@ export class HudController {
 
     this.requireEl('code-close-btn').addEventListener('click', () => {
       this.codePanel.classList.add('is-hidden');
+    });
+
+    this.deleteCourseBtn.addEventListener('click', () => {
+      if (!this.activeCourseSelectValue.startsWith('custom:')) return;
+      const name = this.activeCourseSelectValue.slice('custom:'.length);
+      this.savedCourses = deleteSavedCourse(window.localStorage, name);
+      this.saveCourseForm.classList.add('is-hidden');
+      this.codePanel.classList.add('is-hidden');
+      this.selectCourse('chime-cascade');
+      this.renderCourseMenu();
+      this.showCustomStatus(`Deleted "${name}".`);
     });
 
     this.codePanel.addEventListener('submit', (e) => {

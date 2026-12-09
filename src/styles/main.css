@@ -470,6 +470,21 @@ select {
   border-color: rgba(255, 255, 255, 0.18);
 }
 
+.mini-btn.is-danger {
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-color: rgba(220, 38, 38, 0.4);
+  color: #fca5a5;
+}
+
+.mini-btn.is-danger:hover {
+  background: rgba(220, 38, 38, 0.28);
+  border-color: rgba(220, 38, 38, 0.65);
+  color: #fee2e2;
+}
+
 .save-inline-form {
   display: flex;
   align-items: center;
