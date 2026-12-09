@@ -126,14 +126,19 @@ async function main() {
     required: ['slug', 'title', 'category', 'hypothesis', 'expectedImpact', 'edits'],
   };
 
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
   const interaction = await ai.interactions.create({
     model: config.model,
     system_instruction: systemInstruction,
     input: [
-      { type: 'text', text: userPrompt },
-      { type: 'image', data: desktopB64, mime_type: 'image/png' },
-      { type: 'image', data: mobileB64, mime_type: 'image/png' },
+      {
+        type: 'user_input',
+        content: [
+          { type: 'text', text: userPrompt },
+          { type: 'image', data: desktopB64, mime_type: 'image/png' },
+          { type: 'image', data: mobileB64, mime_type: 'image/png' },
+        ],
+      },
     ],
     response_format: {
       type: 'text',
