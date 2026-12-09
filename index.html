@@ -13,7 +13,7 @@
   </head>
   <body>
     <div id="app" class="studio-shell">
-      <div id="viewport" class="viewport-stage" aria-label="3D Physics Musical Stage"></div>
+      <main id="viewport" class="viewport-stage" aria-label="3D Physics Musical Stage"></main>
 
       <div id="loading-overlay" class="loading-overlay" role="status" aria-live="polite">
         <div class="loading-card">
@@ -94,7 +94,7 @@
             class="pill-btn"
             type="button"
             aria-pressed="true"
-            aria-label="Toggle audio synth"
+            title="Toggle audio synth"
           >
             <svg id="audio-icon-on" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
@@ -156,12 +156,12 @@
       <footer class="hud-bottomdock" role="region" aria-label="Physics and music controls">
         <label class="dock-control">
           <span class="dock-label">COURSE</span>
-          <select id="course-select" class="dock-select" aria-label="Preset course"></select>
+          <select id="course-select" class="dock-select"></select>
         </label>
 
         <label class="dock-control">
           <span class="dock-label">SCALE</span>
-          <select id="scale-select" class="dock-select" aria-label="Musical scale">
+          <select id="scale-select" class="dock-select">
             <option value="pentatonic">Pentatonic</option>
             <option value="lydian">Lydian</option>
             <option value="hirajoshi">Hirajoshi</option>
@@ -179,7 +179,6 @@
             max="0"
             step="0.5"
             value="-14"
-            aria-label="Gravity"
           />
         </label>
 
@@ -193,7 +192,6 @@
             max="0.98"
             step="0.02"
             value="0.85"
-            aria-label="Bounciness"
           />
         </label>
 
