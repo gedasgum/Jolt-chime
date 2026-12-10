@@ -17,6 +17,18 @@ export class SynthEngine {
   private reverbSend: GainNode | null = null;
   private muted = false;
   private activeVoices = 0;
+  private readonly readyListeners = new Set<() => void>();
+
+  onReady(cb: () => void): () => void {
+    if (this.isReady()) {
+      cb();
+      return () => {};
+    }
+    this.readyListeners.add(cb);
+    return () => {
+      this.readyListeners.delete(cb);
+    };
+  }
 
   async unlock(): Promise<void> {
     if (!this.ctx) {
@@ -56,6 +68,13 @@ export class SynthEngine {
 
     if (this.ctx.state === 'suspended') {
       await this.ctx.resume();
+    }
+
+    if (this.isReady()) {
+      for (const cb of this.readyListeners) {
+        cb();
+      }
+      this.readyListeners.clear();
     }
   }
 

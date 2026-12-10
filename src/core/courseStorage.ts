@@ -3,6 +3,15 @@ import { SCALES, type ScaleId } from './music';
 import type { StageObstacleSpec } from '../scene/stageBuilder';
 
 export const CUSTOM_COURSES_STORAGE_KEY = 'jolt-chime:custom-courses:v1';
+export const DRAFT_STAGE_STORAGE_KEY = 'jolt-chime:draft-stage:v1';
+
+export interface DraftStageV1 {
+  version: 1;
+  courseId: string;
+  activeCourseSelectValue: string;
+  bounce: number;
+  snapshot: SavedCourseV1;
+}
 
 const VALID_KINDS = new Set<StageObstacleSpec['kind']>([
   'ramp',
@@ -324,4 +333,58 @@ export function decodeCourseCode(raw: string): SavedCourseV1 {
     }),
   };
   return parseSavedCourse(JSON.stringify(expanded));
+}
+
+export function saveDraftToStorage(
+  storage: Pick<Storage, 'setItem'>,
+  draft: DraftStageV1,
+): boolean {
+  try {
+    storage.setItem(DRAFT_STAGE_STORAGE_KEY, JSON.stringify(draft));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadDraftFromStorage(storage: Pick<Storage, 'getItem'>): DraftStageV1 | null {
+  try {
+    const raw = storage.getItem(DRAFT_STAGE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object' || parsed.version !== 1) {
+      return null;
+    }
+    const snapshot = parseSavedCourse(JSON.stringify(parsed.snapshot));
+    const rawBounce = typeof parsed.bounce === 'number' && Number.isFinite(parsed.bounce)
+      ? parsed.bounce
+      : 0.85;
+    const bounce = Math.round(Math.max(0.3, Math.min(0.98, rawBounce)) * 100) / 100;
+    const courseId =
+      typeof parsed.courseId === 'string' && parsed.courseId.trim()
+        ? parsed.courseId
+        : 'chime-cascade';
+    const activeCourseSelectValue =
+      typeof parsed.activeCourseSelectValue === 'string' && parsed.activeCourseSelectValue.trim()
+        ? parsed.activeCourseSelectValue
+        : courseId;
+
+    return {
+      version: 1,
+      courseId,
+      activeCourseSelectValue,
+      bounce,
+      snapshot,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearDraftFromStorage(storage: Pick<Storage, 'removeItem'>): void {
+  try {
+    storage.removeItem(DRAFT_STAGE_STORAGE_KEY);
+  } catch {
+    // Ignore restricted storage errors
+  }
 }

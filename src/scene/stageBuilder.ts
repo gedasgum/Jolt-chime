@@ -54,7 +54,7 @@ export function createContainmentRails(includeTopLid = false): StageObstacleSpec
       bounceBoost: 0,
       voice: 'marimba',
       noteIndex: 2,
-      color: '#334155',
+      color: '#443C34',
       editable: false,
     },
     {
@@ -70,7 +70,7 @@ export function createContainmentRails(includeTopLid = false): StageObstacleSpec
       bounceBoost: 0,
       voice: 'marimba',
       noteIndex: 5,
-      color: '#334155',
+      color: '#443C34',
       editable: false,
     },
     {
@@ -86,7 +86,7 @@ export function createContainmentRails(includeTopLid = false): StageObstacleSpec
       bounceBoost: 0,
       voice: 'marimba',
       noteIndex: 3,
-      color: '#1E293B',
+      color: '#2A2520',
       editable: false,
     },
     {
@@ -102,7 +102,7 @@ export function createContainmentRails(includeTopLid = false): StageObstacleSpec
       bounceBoost: 0,
       voice: 'marimba',
       noteIndex: 3,
-      color: '#1E293B',
+      color: '#2A2520',
       editable: false,
     },
   ];
@@ -121,7 +121,7 @@ export function createContainmentRails(includeTopLid = false): StageObstacleSpec
       bounceBoost: 0,
       voice: 'chime',
       noteIndex: 11,
-      color: '#334155',
+      color: '#443C34',
       editable: false,
     });
   }
@@ -144,7 +144,7 @@ function buildChimeCascadeObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'marimba',
       noteIndex: 11,
-      color: '#6366F1',
+      color: '#5B8DBE',
       editable: true,
     },
     {
@@ -160,7 +160,7 @@ function buildChimeCascadeObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'marimba',
       noteIndex: 8,
-      color: '#6366F1',
+      color: '#5B8DBE',
       editable: true,
     },
     {
@@ -176,7 +176,7 @@ function buildChimeCascadeObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'marimba',
       noteIndex: 5,
-      color: '#6366F1',
+      color: '#5B8DBE',
       editable: true,
     },
     {
@@ -192,7 +192,7 @@ function buildChimeCascadeObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'marimba',
       noteIndex: 3,
-      color: '#6366F1',
+      color: '#5B8DBE',
       editable: true,
     },
     {
@@ -209,7 +209,7 @@ function buildChimeCascadeObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'chime',
       noteIndex: 12,
-      color: '#38BDF8',
+      color: '#7BA5C9',
       editable: true,
     },
     {
@@ -226,7 +226,7 @@ function buildChimeCascadeObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'chime',
       noteIndex: 10,
-      color: '#38BDF8',
+      color: '#7BA5C9',
       editable: true,
     },
     {
@@ -243,7 +243,7 @@ function buildChimeCascadeObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'chime',
       noteIndex: 9,
-      color: '#38BDF8',
+      color: '#7BA5C9',
       editable: true,
     },
     {
@@ -260,7 +260,7 @@ function buildChimeCascadeObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'bell',
       noteIndex: 7,
-      color: '#818CF8',
+      color: '#C7A26B',
       editable: true,
     },
     {
@@ -277,7 +277,7 @@ function buildChimeCascadeObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'chime',
       noteIndex: 6,
-      color: '#38BDF8',
+      color: '#7BA5C9',
       editable: true,
     },
     {
@@ -294,7 +294,7 @@ function buildChimeCascadeObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'bell',
       noteIndex: 4,
-      color: '#818CF8',
+      color: '#C7A26B',
       editable: true,
     },
     {
@@ -311,7 +311,7 @@ function buildChimeCascadeObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'chime',
       noteIndex: 2,
-      color: '#38BDF8',
+      color: '#7BA5C9',
       editable: true,
     },
     {
@@ -328,7 +328,7 @@ function buildChimeCascadeObstacles(): StageObstacleSpec[] {
       bounceBoost: 4.8,
       voice: 'bell',
       noteIndex: 10,
-      color: '#A855F7',
+      color: '#D96B43',
       editable: true,
     },
     {
@@ -345,7 +345,7 @@ function buildChimeCascadeObstacles(): StageObstacleSpec[] {
       bounceBoost: 4.8,
       voice: 'bell',
       noteIndex: 4,
-      color: '#A855F7',
+      color: '#D96B43',
       editable: true,
     },
     {
@@ -362,7 +362,7 @@ function buildChimeCascadeObstacles(): StageObstacleSpec[] {
       bounceBoost: 13.0,
       voice: 'bass',
       noteIndex: 0,
-      color: '#22C55E',
+      color: '#4FA882',
       editable: true,
     },
     {
@@ -378,7 +378,7 @@ function buildChimeCascadeObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'bass',
       noteIndex: 1,
-      color: '#F59E0B',
+      color: '#E09F3E',
       editable: true,
     },
     {
@@ -394,7 +394,7 @@ function buildChimeCascadeObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'bass',
       noteIndex: 0,
-      color: '#F59E0B',
+      color: '#E09F3E',
       editable: true,
     },
     ...createContainmentRails(false),
@@ -417,7 +417,7 @@ function buildPlinkoTowerObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'marimba',
       noteIndex: 12,
-      color: '#6366F1',
+      color: '#5B8DBE',
       editable: true,
     },
     {
@@ -433,7 +433,7 @@ function buildPlinkoTowerObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'marimba',
       noteIndex: 11,
-      color: '#6366F1',
+      color: '#5B8DBE',
       editable: true,
     },
   ];
@@ -463,7 +463,7 @@ function buildPlinkoTowerObstacles(): StageObstacleSpec[] {
         bounceBoost: 0,
         voice: rIdx % 2 === 0 ? 'chime' : 'bell',
         noteIndex: Math.max(0, row.baseNote - (cIdx % 3)),
-        color: rIdx % 2 === 0 ? '#38BDF8' : '#818CF8',
+        color: rIdx % 2 === 0 ? '#7BA5C9' : '#C7A26B',
         editable: true,
       });
     });
@@ -485,7 +485,7 @@ function buildPlinkoTowerObstacles(): StageObstacleSpec[] {
       bounceBoost: 5.2,
       voice: 'bell',
       noteIndex: 9,
-      color: '#A855F7',
+      color: '#D96B43',
       editable: true,
     },
     {
@@ -502,7 +502,7 @@ function buildPlinkoTowerObstacles(): StageObstacleSpec[] {
       bounceBoost: 5.2,
       voice: 'bell',
       noteIndex: 7,
-      color: '#A855F7',
+      color: '#D96B43',
       editable: true,
     },
     {
@@ -519,7 +519,7 @@ function buildPlinkoTowerObstacles(): StageObstacleSpec[] {
       bounceBoost: 12.2,
       voice: 'bass',
       noteIndex: 2,
-      color: '#22C55E',
+      color: '#4FA882',
       editable: true,
     },
     {
@@ -536,7 +536,7 @@ function buildPlinkoTowerObstacles(): StageObstacleSpec[] {
       bounceBoost: 13.0,
       voice: 'bass',
       noteIndex: 0,
-      color: '#22C55E',
+      color: '#4FA882',
       editable: true,
     },
     {
@@ -553,7 +553,7 @@ function buildPlinkoTowerObstacles(): StageObstacleSpec[] {
       bounceBoost: 12.2,
       voice: 'bass',
       noteIndex: 4,
-      color: '#22C55E',
+      color: '#4FA882',
       editable: true,
     },
     ...createContainmentRails(false)
@@ -579,7 +579,7 @@ function buildPinballOrbitObstacles(): StageObstacleSpec[] {
       bounceBoost: 6.4,
       voice: 'bell',
       noteIndex: 11,
-      color: '#A855F7',
+      color: '#D96B43',
       editable: true,
     },
     {
@@ -596,7 +596,7 @@ function buildPinballOrbitObstacles(): StageObstacleSpec[] {
       bounceBoost: 6.4,
       voice: 'bell',
       noteIndex: 7,
-      color: '#EC4899',
+      color: '#D47479',
       editable: true,
     },
     {
@@ -613,7 +613,7 @@ function buildPinballOrbitObstacles(): StageObstacleSpec[] {
       bounceBoost: 6.4,
       voice: 'bell',
       noteIndex: 9,
-      color: '#EC4899',
+      color: '#D47479',
       editable: true,
     },
     {
@@ -630,7 +630,7 @@ function buildPinballOrbitObstacles(): StageObstacleSpec[] {
       bounceBoost: 6.8,
       voice: 'chime',
       noteIndex: 4,
-      color: '#7C3AED',
+      color: '#E5A93B',
       editable: true,
     },
     // Top deflector arch pegs
@@ -648,7 +648,7 @@ function buildPinballOrbitObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'chime',
       noteIndex: 12,
-      color: '#38BDF8',
+      color: '#7BA5C9',
       editable: true,
     },
     {
@@ -665,7 +665,7 @@ function buildPinballOrbitObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'chime',
       noteIndex: 14,
-      color: '#38BDF8',
+      color: '#7BA5C9',
       editable: true,
     },
     {
@@ -682,7 +682,7 @@ function buildPinballOrbitObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'chime',
       noteIndex: 10,
-      color: '#38BDF8',
+      color: '#7BA5C9',
       editable: true,
     },
     // Steep side funnel ramps feeding dual trampolines
@@ -699,7 +699,7 @@ function buildPinballOrbitObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'marimba',
       noteIndex: 5,
-      color: '#6366F1',
+      color: '#5B8DBE',
       editable: true,
     },
     {
@@ -715,7 +715,7 @@ function buildPinballOrbitObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'marimba',
       noteIndex: 3,
-      color: '#6366F1',
+      color: '#5B8DBE',
       editable: true,
     },
     // Dual high-launch trampolines
@@ -733,7 +733,7 @@ function buildPinballOrbitObstacles(): StageObstacleSpec[] {
       bounceBoost: 14.5,
       voice: 'bass',
       noteIndex: 0,
-      color: '#22C55E',
+      color: '#4FA882',
       editable: true,
     },
     {
@@ -750,7 +750,7 @@ function buildPinballOrbitObstacles(): StageObstacleSpec[] {
       bounceBoost: 14.5,
       voice: 'bass',
       noteIndex: 2,
-      color: '#22C55E',
+      color: '#4FA882',
       editable: true,
     },
     ...createContainmentRails(false),
@@ -761,7 +761,7 @@ function buildHarmonicArpeggioObstacles(): StageObstacleSpec[] {
   // 7 descending note bars stepping left-to-right down the active scale
   const steps: StageObstacleSpec[] = [];
   const count = 7;
-  const stepColors = ['#818CF8', '#6366F1', '#7C3AED', '#A855F7', '#EC4899', '#38BDF8', '#22C55E'];
+  const stepColors = ['#C7A26B', '#5B8DBE', '#E5A93B', '#D96B43', '#D47479', '#7BA5C9', '#4FA882'];
 
   for (let i = 0; i < count; i += 1) {
     const x = -6.0 + i * 1.85;
@@ -801,7 +801,7 @@ function buildHarmonicArpeggioObstacles(): StageObstacleSpec[] {
       bounceBoost: 15.5,
       voice: 'bass',
       noteIndex: 0,
-      color: '#22C55E',
+      color: '#4FA882',
       editable: true,
     },
     {
@@ -817,7 +817,7 @@ function buildHarmonicArpeggioObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'chime',
       noteIndex: 12,
-      color: '#38BDF8',
+      color: '#7BA5C9',
       editable: true,
     },
     {
@@ -834,7 +834,7 @@ function buildHarmonicArpeggioObstacles(): StageObstacleSpec[] {
       bounceBoost: 4.5,
       voice: 'bell',
       noteIndex: 11,
-      color: '#A855F7',
+      color: '#D96B43',
       editable: true,
     },
     ...createContainmentRails(false)
@@ -849,7 +849,7 @@ function buildBumperArenaObstacles(): StageObstacleSpec[] {
   const ringRadiusX = 3.9;
   const ringRadiusY = 2.7;
   const centerY = 1.4;
-  const ringColors = ['#A855F7', '#EC4899', '#38BDF8', '#22C55E', '#F59E0B', '#6366F1'];
+  const ringColors = ['#D96B43', '#D47479', '#7BA5C9', '#4FA882', '#E09F3E', '#5B8DBE'];
 
   for (let i = 0; i < ringCount; i += 1) {
     const angle = (i / ringCount) * Math.PI * 2;
@@ -904,7 +904,7 @@ function buildBumperArenaObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'marimba',
       noteIndex: 10,
-      color: '#6366F1',
+      color: '#5B8DBE',
       editable: true,
     },
     {
@@ -920,7 +920,7 @@ function buildBumperArenaObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'marimba',
       noteIndex: 8,
-      color: '#6366F1',
+      color: '#5B8DBE',
       editable: true,
     },
     {
@@ -936,7 +936,7 @@ function buildBumperArenaObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'bass',
       noteIndex: 3,
-      color: '#F59E0B',
+      color: '#E09F3E',
       editable: true,
     },
     {
@@ -952,7 +952,7 @@ function buildBumperArenaObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'bass',
       noteIndex: 5,
-      color: '#F59E0B',
+      color: '#E09F3E',
       editable: true,
     },
     {
@@ -969,7 +969,7 @@ function buildBumperArenaObstacles(): StageObstacleSpec[] {
       bounceBoost: 7.5,
       voice: 'bass',
       noteIndex: 0,
-      color: '#22C55E',
+      color: '#4FA882',
       editable: true,
     },
     ...createContainmentRails(true)
@@ -992,7 +992,7 @@ export function createStudioFloorSpec(): StageObstacleSpec {
     bounceBoost: 0,
     voice: 'bass',
     noteIndex: 0,
-    color: '#6366F1',
+    color: '#5B8DBE',
     editable: false,
   };
 }
@@ -1013,7 +1013,7 @@ function buildEmptyFloorObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'marimba',
       noteIndex: 2,
-      color: '#334155',
+      color: '#443C34',
       editable: false,
     },
     {
@@ -1029,7 +1029,7 @@ function buildEmptyFloorObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'marimba',
       noteIndex: 5,
-      color: '#334155',
+      color: '#443C34',
       editable: false,
     },
     {
@@ -1045,7 +1045,7 @@ function buildEmptyFloorObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'marimba',
       noteIndex: 3,
-      color: '#1E293B',
+      color: '#2A2520',
       editable: false,
     },
     {
@@ -1061,7 +1061,7 @@ function buildEmptyFloorObstacles(): StageObstacleSpec[] {
       bounceBoost: 0,
       voice: 'marimba',
       noteIndex: 3,
-      color: '#1E293B',
+      color: '#2A2520',
       editable: false,
     },
   ];

@@ -65,12 +65,16 @@ export interface ObstacleSelectionInfo {
   noteLabel: string;
   noteColor: string;
   isSpinner: boolean;
+  canRotate: boolean;
 }
 
 export interface HudCallbacks {
   onToyCountChange: (count: number) => void;
   onNotePlayed: (label: string, color: string) => void;
   onSelectedObstacleChange: (selection: ObstacleSelectionInfo | null) => void;
+  onStageMutated?: () => void;
+  onBeforeStageMutate?: (label: string) => void;
+  onObstacleDragCommitted?: (preDragSnapshot: SavedCourseV1, label: string) => void;
 }
 
 const MAX_ACTIVE_TOYS = 60;
@@ -139,6 +143,11 @@ export class WorldController {
   private selectedObstacle: ObstacleEntity | null = null;
   private draggingObstacle: ObstacleEntity | null = null;
   private dragOffset = new THREE.Vector3();
+  private dragPreSnapshot: SavedCourseV1 | null = null;
+  private dragMoved = false;
+  private stageInsets = { left: 0, top: 0, bottom: 0 };
+  private lastViewportWidth = 1;
+  private lastViewportHeight = 1;
   private parallaxTargetX = 0;
   private parallaxTargetY = 0;
   private reducedMotion =
@@ -197,10 +206,10 @@ export class WorldController {
 
     const ringGeo = new THREE.RingGeometry(0.95, 1.12, 32);
     const ringMat = new THREE.MeshBasicMaterial({
-      color: '#22C55E',
+      color: '#F5F2EB',
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.92,
       depthTest: false,
     });
     this.selectionRing = new THREE.Mesh(ringGeo, ringMat);
@@ -212,7 +221,7 @@ export class WorldController {
       new THREE.Vector3(),
     ]);
     const tetherMat = new THREE.LineBasicMaterial({
-      color: '#22C55E',
+      color: '#F5F2EB',
       transparent: true,
       opacity: 0.92,
     });
@@ -238,30 +247,71 @@ export class WorldController {
   }
 
   private updateCameraFrustum(width: number, height: number): void {
-    const aspect = width / Math.max(1, height);
+    this.lastViewportWidth = Math.max(1, width);
+    this.lastViewportHeight = Math.max(1, height);
+    const aspect = this.lastViewportWidth / this.lastViewportHeight;
+    const minViewWidth = aspect < 0.85 ? 19.2 : MIN_VIEW_WIDTH;
     let halfH = BASE_VIEW_HEIGHT / 2;
     let halfW = halfH * aspect;
-    if (halfW * 2 < MIN_VIEW_WIDTH) {
-      halfW = MIN_VIEW_WIDTH / 2;
+    if (halfW * 2 < minViewWidth) {
+      halfW = minViewWidth / 2;
       halfH = halfW / aspect;
     }
     this.camera.left = -halfW;
     this.camera.right = halfW;
     this.camera.top = halfH;
     this.camera.bottom = -halfH;
+    this.applyStageViewOffset();
+  }
+
+  setStageInsetLeft(px: number): void {
+    this.stageInsets.left = Math.max(0, px);
+    this.applyStageViewOffset();
+  }
+
+  setStageInsets(insets: { left: number; top: number; bottom: number }): void {
+    this.stageInsets = {
+      left: Math.max(0, insets.left),
+      top: Math.max(0, insets.top),
+      bottom: Math.max(0, insets.bottom),
+    };
+    this.applyStageViewOffset();
+  }
+
+  private applyStageViewOffset(): void {
+    const offsetX =
+      this.stageInsets.left > 0 &&
+      this.lastViewportWidth > this.stageInsets.left + 240
+        ? -Math.round(this.stageInsets.left / 2)
+        : 0;
+    const netY = this.stageInsets.top - this.stageInsets.bottom;
+    const offsetY = Math.abs(netY) > 6 ? -Math.round(netY / 2) : 0;
+
+    if (offsetX !== 0 || offsetY !== 0) {
+      this.camera.setViewOffset(
+        this.lastViewportWidth,
+        this.lastViewportHeight,
+        offsetX,
+        offsetY,
+        this.lastViewportWidth,
+        this.lastViewportHeight
+      );
+    } else {
+      this.camera.clearViewOffset();
+    }
     this.camera.updateProjectionMatrix();
   }
 
   private setupLighting(): void {
-    const hemi = new THREE.HemisphereLight('#E2E8F0', '#0F172A', 0.85);
+    const hemi = new THREE.HemisphereLight('#FFF8EC', '#3A322A', 1.35);
     this.scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight('#FFFFFF', 1.65);
-    keyLight.position.set(-5.5, 11.5, 16);
+    const keyLight = new THREE.DirectionalLight('#FFF5E4', 1.15);
+    keyLight.position.set(-4, 9, 18);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.width = 2048;
     keyLight.shadow.mapSize.height = 2048;
-    keyLight.shadow.radius = 3;
+    keyLight.shadow.radius = 5;
     keyLight.shadow.camera.near = 2;
     keyLight.shadow.camera.far = 36;
     keyLight.shadow.camera.left = -11;
@@ -271,8 +321,8 @@ export class WorldController {
     keyLight.shadow.bias = -0.0005;
     this.scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight('#8B5CF6', 0.45);
-    rimLight.position.set(8, -4, 10);
+    const rimLight = new THREE.DirectionalLight('#E5A952', 0.42);
+    rimLight.position.set(7, -4, 12);
     this.scene.add(rimLight);
   }
 
@@ -282,14 +332,20 @@ export class WorldController {
     canvas.height = 512;
     const ctx = canvas.getContext('2d');
     if (ctx) {
-      ctx.fillStyle = '#12192B';
+      ctx.fillStyle = '#332C25';
       ctx.fillRect(0, 0, 512, 512);
-      ctx.fillStyle = '#1E293B';
       const step = 32;
       for (let y = step / 2; y < 512; y += step) {
         for (let x = step / 2; x < 512; x += step) {
           ctx.beginPath();
-          ctx.arc(x, y, 4.2, 0, Math.PI * 2);
+          ctx.arc(x, y, 4.9, 0, Math.PI * 2);
+          ctx.strokeStyle = '#4E4439';
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(x, y, 4.0, 0, Math.PI * 2);
+          ctx.fillStyle = '#171310';
           ctx.fill();
         }
       }
@@ -319,14 +375,14 @@ export class WorldController {
     this.cabinetDisposables.materials.push(backMat);
 
     const frameMat = new THREE.MeshStandardMaterial({
-      color: '#1E293B',
-      roughness: 0.46,
-      metalness: 0.32,
+      color: '#2B2520',
+      roughness: 0.48,
+      metalness: 0.28,
     });
     const accentMat = new THREE.MeshStandardMaterial({
-      color: '#334155',
-      roughness: 0.38,
-      metalness: 0.42,
+      color: '#4A4035',
+      roughness: 0.4,
+      metalness: 0.36,
     });
     this.cabinetDisposables.materials.push(frameMat, accentMat);
 
@@ -346,7 +402,7 @@ export class WorldController {
       const geo = new THREE.BoxGeometry(bar.size[0], bar.size[1], bar.size[2]);
       const mesh = new THREE.Mesh(geo, bar.accent ? accentMat : frameMat);
       mesh.position.set(bar.pos[0], bar.pos[1], bar.pos[2]);
-      mesh.castShadow = !bar.accent;
+      mesh.castShadow = false;
       mesh.receiveShadow = true;
       this.scene.add(mesh);
       this.cabinetDisposables.geometries.push(geo);
@@ -370,7 +426,7 @@ export class WorldController {
     let mesh: THREE.Mesh;
 
     const material = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(isStudioFloor ? '#334155' : spec.color),
+      color: new THREE.Color(isStudioFloor ? '#443C34' : spec.color),
       emissive: new THREE.Color(spec.color),
       emissiveIntensity: isStudioFloor ? 0.14 : isRail ? 0.02 : 0.16,
       roughness: isRail ? 0.42 : 0.34,
@@ -539,6 +595,54 @@ export class WorldController {
     return this.currentCourseId;
   }
 
+  getCurrentCourseName(): string {
+    return this.customCourseActive
+      ? this.customCourseActive.name
+      : getCoursePreset(this.currentCourseId).name;
+  }
+
+  getCurrentCourseDefaultGravity(): number {
+    return this.customCourseActive
+      ? this.customCourseActive.gravity
+      : getCoursePreset(this.currentCourseId).defaultGravity;
+  }
+
+  isDisposed(): boolean {
+    return this.disposed;
+  }
+
+  restoreCourseSnapshot(
+    snapshot: SavedCourseV1,
+    courseId: CoursePresetId,
+    isCustom: boolean
+  ): void {
+    this.clearPendingStarterDrops();
+    this.currentCourseId = courseId;
+    this.customCourseActive = isCustom ? snapshot : null;
+    this.clearToys();
+    for (const entity of Array.from(this.entitiesById.values())) {
+      if (entity.kind === 'obstacle') {
+        this.removeEntity(entity);
+      }
+    }
+    this.selectObstacle(null);
+    this.cooldowns.clear();
+
+    this.scaleId = snapshot.scale;
+    this.currentGravity = snapshot.gravity;
+    this.jolt.setGravity(snapshot.gravity);
+
+    for (const rail of createContainmentRails(false)) {
+      this.createStageObstacle(rail);
+    }
+    if (snapshot.hasSolidFloor) {
+      this.createStageObstacle(createStudioFloorSpec());
+    }
+    for (const spec of snapshot.obstacles) {
+      this.createStageObstacle(spec);
+    }
+  }
+
   loadCourse(courseId: CoursePresetId): CoursePreset {
     this.clearPendingStarterDrops();
     this.customCourseActive = null;
@@ -702,10 +806,16 @@ export class WorldController {
 
     if (this.selectedObstacle) {
       if (this.selectedObstacle.spinSpeed !== 0) {
+        this.callbacks.onBeforeStageMutate?.(`Flipped ${this.selectedObstacle.name}`);
         this.selectedObstacle.spinSpeed *= -1;
         this.selectObstacle(this.selectedObstacle);
+        this.callbacks.onStageMutated?.();
         return;
       }
+      if (this.selectedObstacle.specKind === 'bumper' || this.selectedObstacle.specKind === 'peg') {
+        return;
+      }
+      this.callbacks.onBeforeStageMutate?.(`Rotated ${this.selectedObstacle.name}`);
       this.selectedObstacle.rotZ += deltaRad;
       const p = this.selectedObstacle.mesh.position;
       this.jolt.setStaticTransform(
@@ -719,17 +829,19 @@ export class WorldController {
         0,
         this.selectedObstacle.rotZ
       );
+      this.callbacks.onStageMutated?.();
     }
   }
 
   shiftSelectedObstaclePitch(delta: number): void {
     if (!this.selectedObstacle) return;
+    this.callbacks.onBeforeStageMutate?.(`Tuned ${this.selectedObstacle.name}`);
     this.selectedObstacle.noteIndex += delta;
     const note = noteForIndex(this.scaleId, this.selectedObstacle.noteIndex);
     this.selectedObstacle.flash = 1;
     const p = this.selectedObstacle.mesh.position;
     this.ripples.spawn(p.x, p.y, p.z + 0.15, this.selectedObstacle.color, 0.85);
-    if (this.notesEnabled) {
+    if (this.notesEnabled && this.synth.isReady() && !this.synth.isMuted()) {
       this.synth.triggerNote({
         freq: note.freq,
         voice: this.selectedObstacle.voice,
@@ -739,13 +851,56 @@ export class WorldController {
       this.callbacks.onNotePlayed(note.label, this.selectedObstacle.color);
     }
     this.selectObstacle(this.selectedObstacle);
+    this.callbacks.onStageMutated?.();
   }
 
-  deleteSelectedObstacle(): void {
-    if (!this.selectedObstacle) return;
+  deleteSelectedObstacle(): string | null {
+    if (!this.selectedObstacle) return null;
     const target = this.selectedObstacle;
+    const deletedName = target.name;
     this.selectObstacle(null);
     this.removeEntity(target);
+    this.callbacks.onStageMutated?.();
+    return deletedName;
+  }
+
+  deselectObstacle(): void {
+    this.selectObstacle(null);
+  }
+
+  cycleSelectedObstacle(direction: 1 | -1 = 1): boolean {
+    const editables = Array.from(this.entitiesById.values())
+      .filter((e): e is ObstacleEntity => e.kind === 'obstacle' && e.editable)
+      .sort((a, b) => a.mesh.position.x - b.mesh.position.x || b.mesh.position.y - a.mesh.position.y);
+    if (editables.length === 0) return false;
+
+    if (!this.selectedObstacle) {
+      this.selectObstacle(direction > 0 ? editables[0] : editables[editables.length - 1]);
+      return true;
+    }
+
+    const idx = editables.findIndex((e) => e.id === this.selectedObstacle?.id);
+    const nextIdx =
+      idx === -1 ? 0 : (idx + direction + editables.length) % editables.length;
+    this.selectObstacle(editables[nextIdx]);
+    return true;
+  }
+
+  nudgeSelectedObstacle(dx: number, dy: number): boolean {
+    if (!this.selectedObstacle) return false;
+    this.callbacks.onBeforeStageMutate?.(`Moved ${this.selectedObstacle.name}`);
+    const nx = Math.max(-7.8, Math.min(7.8, this.selectedObstacle.mesh.position.x + dx));
+    const ny = Math.max(-4.2, Math.min(8.5, this.selectedObstacle.mesh.position.y + dy));
+    this.jolt.setStaticTransform(
+      this.selectedObstacle.handle,
+      { x: nx, y: ny, z: 0 },
+      this.selectedObstacle.rotX,
+      this.selectedObstacle.rotZ
+    );
+    this.selectedObstacle.mesh.position.set(nx, ny, 0);
+    this.selectionRing.position.set(nx, ny, 0.95);
+    this.callbacks.onStageMutated?.();
+    return true;
   }
 
   dropQuickToy(): void {
@@ -928,10 +1083,12 @@ export class WorldController {
       editable: true,
     };
 
+    this.callbacks.onBeforeStageMutate?.(`Placed ${item.name}`);
     const placed = this.createStageObstacle(spec);
     placed.flash = 1;
+    this.callbacks.onStageMutated?.();
     this.ripples.spawn(spec.x, spec.y, 0.2, item.color, 0.9);
-    if (this.notesEnabled) {
+    if (this.notesEnabled && this.synth.isReady() && !this.synth.isMuted()) {
       const note = noteForIndex(this.scaleId, noteIndex);
       this.synth.triggerNote({
         freq: note.freq,
@@ -972,6 +1129,10 @@ export class WorldController {
   private selectObstacle(obstacle: ObstacleEntity | null): void {
     this.selectedObstacle = obstacle;
     if (obstacle) {
+      const indicatorScale = obstacle.halfExtents
+        ? Math.max(1.05, Math.min(2.1, obstacle.halfExtents[0] * 0.65))
+        : Math.max(0.85, (obstacle.radius ?? 0.65) * 1.35);
+      this.selectionRing.scale.setScalar(indicatorScale);
       this.selectionRing.visible = true;
       this.selectionRing.position.set(
         obstacle.mesh.position.x,
@@ -985,6 +1146,7 @@ export class WorldController {
         noteLabel: note.label,
         noteColor: obstacle.color,
         isSpinner: obstacle.spinSpeed !== 0,
+        canRotate: obstacle.specKind !== 'bumper' && obstacle.specKind !== 'peg',
       });
     } else {
       this.selectionRing.visible = false;
@@ -1037,6 +1199,8 @@ export class WorldController {
       } else if (entity.editable) {
         this.selectObstacle(entity);
         this.draggingObstacle = entity;
+        this.dragPreSnapshot = this.exportCurrentCourse(this.getCurrentCourseName());
+        this.dragMoved = false;
         if (this.raycaster.ray.intersectPlane(this.playPlane, this.planeHit)) {
           this.dragOffset.copy(entity.mesh.position).sub(this.planeHit);
         } else {
@@ -1071,6 +1235,7 @@ export class WorldController {
             0
           );
         } else if (this.draggingObstacle) {
+          this.dragMoved = true;
           const nx = Math.max(-7.8, Math.min(7.8, this.planeHit.x + this.dragOffset.x));
           const ny = Math.max(-4.2, Math.min(8.5, this.planeHit.y + this.dragOffset.y));
           this.jolt.setStaticTransform(
@@ -1087,6 +1252,15 @@ export class WorldController {
 
     const onPointerUp = (e: PointerEvent) => {
       if (e.pointerId !== this.activePointerId) return;
+      if (this.draggingObstacle && this.dragMoved && this.dragPreSnapshot) {
+        this.callbacks.onObstacleDragCommitted?.(
+          this.dragPreSnapshot,
+          `Moved ${this.draggingObstacle.name}`
+        );
+        this.callbacks.onStageMutated?.();
+      }
+      this.dragPreSnapshot = null;
+      this.dragMoved = false;
       this.pointerDown = false;
       this.activePointerId = null;
       this.grabbedToy = null;
@@ -1280,7 +1454,7 @@ export class WorldController {
         : (toy?.color ?? primary.color);
       this.ripples.spawn(ev.x, ev.y, ev.z, rippleColor, gain);
 
-      if (this.notesEnabled) {
+      if (this.notesEnabled && this.synth.isReady() && !this.synth.isMuted()) {
         const note = noteForIndex(this.scaleId, primary.noteIndex);
         const voice =
           primary.kind === 'obstacle' && primary.editable

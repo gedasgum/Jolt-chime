@@ -8,7 +8,7 @@
       name="description"
       content="Playable 2.5D Jolt Physics musical toybox: drop bouncy balls, spin paddles, tune ramps, and compose generative Web Audio melodies in your browser."
     />
-    <meta name="theme-color" content="#090D16" />
+    <meta name="theme-color" content="#11100E" />
     <meta property="og:title" content="Jolt Chime — 3D Physics Music Sandbox" />
     <meta
       property="og:description"
@@ -19,261 +19,598 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syncopate:wght@700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
       rel="stylesheet"
     />
   </head>
   <body>
-    <div id="app" class="studio-shell">
-      <main id="viewport" class="viewport-stage" aria-label="3D Physics Musical Stage"></main>
+    <div id="app" class="relative w-full h-full overflow-hidden">
+      <main id="viewport" class="absolute inset-0 w-full h-full" aria-label="3D Physics Musical Stage"></main>
 
-      <div id="loading-overlay" class="loading-overlay" role="status" aria-live="polite">
+      <div
+        id="loading-overlay"
+        class="loading-overlay fixed inset-0 z-50 flex items-center justify-center bg-bg-deep/90 backdrop-blur-sm transition-opacity duration-200"
+        role="status"
+        aria-live="polite"
+      >
         <div class="loading-card">
           <div class="loading-spinner" aria-hidden="true"></div>
-          <p class="loading-title">INITIALIZING JOLT PHYSICS</p>
-          <p class="loading-sub">Loading WebAssembly rigid-body engine...</p>
+          <p class="loading-title">Initializing Jolt Chime</p>
+          <p class="loading-sub">Loading acoustic stage and rigid-body physics...</p>
         </div>
       </div>
 
-      <header class="hud-topbar" role="toolbar" aria-label="Primary tools and status">
-        <div class="brand-group">
-          <button
-            id="menu-toggle-btn"
-            class="icon-btn"
-            type="button"
-            aria-label="Toggle item menu"
-            aria-expanded="true"
-            aria-controls="item-drawer"
-          >
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="3" y1="6" x2="21" y2="6" />
-              <line x1="3" y1="12" x2="21" y2="12" />
-              <line x1="3" y1="18" x2="21" y2="18" />
-            </svg>
-          </button>
-          <div class="brand-text">
-            <span class="brand-title">JOLT CHIME</span>
-            <span class="brand-tag">JOLT PHYSICS</span>
-          </div>
-        </div>
-
-        <div class="tool-switcher" role="group" aria-label="Interaction mode">
-          <button
-            id="tool-spawn-btn"
-            class="tool-btn is-active"
-            type="button"
-            aria-pressed="true"
-            title="Spawn selected item (Shortcut: 1)"
-          >
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" />
-              <line x1="12" y1="8" x2="12" y2="16" />
-              <line x1="8" y1="12" x2="16" y2="12" />
-            </svg>
-            <span>Spawn</span>
-            <kbd>1</kbd>
-          </button>
-
-          <button
-            id="tool-select-btn"
-            class="tool-btn"
-            type="button"
-            aria-pressed="false"
-            title="Pick up, drag, and fling objects (Shortcut: 2)"
-          >
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M5 3l14 9-6.5 1.5L10 20 5 3z" />
-            </svg>
-            <span>Select / Grab</span>
-            <kbd>2</kbd>
-          </button>
-        </div>
-
-        <div class="status-group">
-          <div class="status-pill" aria-live="polite" title="Last triggered note">
-            <span id="note-dot" class="note-dot" aria-hidden="true"></span>
-            <span class="status-label">NOTE</span>
-            <span id="note-readout" class="status-value">--</span>
-          </div>
-
-          <div class="status-pill" title="Active balls and cubes in physics world">
-            <span class="status-label">ACTIVE</span>
-            <span id="active-count" class="status-value">0</span>
-          </div>
-
-          <button
-            id="audio-toggle-btn"
-            class="pill-btn"
-            type="button"
-            aria-pressed="true"
-            title="Toggle musical notes (Shortcut: M)"
-          >
-            <svg id="audio-icon-on" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-            </svg>
-            <svg id="audio-icon-off" class="is-hidden" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-              <line x1="23" y1="9" x2="17" y2="15" />
-              <line x1="17" y1="9" x2="23" y2="15" />
-            </svg>
-            <span id="audio-label">Notes On</span>
-          </button>
-        </div>
-      </header>
-
-      <aside id="item-drawer" class="item-drawer" aria-label="Item menu">
-        <div class="drawer-header">
-          <h2 class="drawer-title">ITEMS</h2>
-          <span class="drawer-hint">Pick item, click stage</span>
-        </div>
-
-        <section class="drawer-section" aria-labelledby="toys-heading">
-          <h3 id="toys-heading" class="section-heading">TOYS</h3>
-          <div id="toys-list" class="item-list" role="group" aria-label="Dynamic physics toys"></div>
-        </section>
-
-        <section class="drawer-section" aria-labelledby="obstacles-heading">
-          <h3 id="obstacles-heading" class="section-heading">OBSTACLES</h3>
-          <div id="obstacles-list" class="item-list" role="group" aria-label="Placeable stage obstacles"></div>
-        </section>
-
-        <div class="drawer-footer">
-          <div class="custom-stage-bar" role="group" aria-label="Custom stage persistence">
-            <button id="save-course-btn" class="mini-btn" type="button">Save</button>
-            <button id="export-course-btn" class="mini-btn" type="button">Export</button>
-            <button id="import-course-btn" class="mini-btn" type="button">Import</button>
-          </div>
-          <button id="delete-course-btn" class="mini-btn is-danger is-hidden" type="button">
-            Delete Course
-          </button>
-          <form id="save-course-form" class="save-inline-form is-hidden">
-            <input
-              id="save-course-name"
-              class="save-name-input"
-              type="text"
-              maxlength="40"
-              placeholder="Course name..."
-              aria-label="Custom course name"
-            />
-            <button class="mini-btn is-primary" type="submit">OK</button>
-            <button id="save-course-cancel" class="mini-btn" type="button">Cancel</button>
-          </form>
-          <form id="code-panel" class="code-panel is-hidden">
-            <textarea
-              id="course-code-input"
-              class="code-textarea"
-              rows="3"
-              spellcheck="false"
-              placeholder="Paste JC1-... share code here"
-              aria-label="Course share code"
-            ></textarea>
-            <div class="code-panel-actions">
-              <button id="code-action-btn" class="mini-btn is-primary" type="submit">Load</button>
-              <button id="code-close-btn" class="mini-btn" type="button">Close</button>
+      <div
+        id="hud-shell"
+        class="relative z-20 grid grid-rows-[auto_1fr_auto] w-full h-full p-2 sm:p-3 gap-2 sm:gap-2.5 pointer-events-none"
+      >
+        <header
+          id="hud-header"
+          class="pointer-events-auto flex items-center justify-between flex-wrap gap-1.5 sm:gap-2 px-2.5 py-1.5 sm:px-3 sm:py-2 bg-surface-solid/94 border border-white/10 rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.42)]"
+          role="toolbar"
+          aria-label="Primary tools and status"
+        >
+          <div class="order-1 flex items-center gap-2 min-w-0">
+            <button
+              id="menu-toggle-btn"
+              class="touch-target inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg border border-white/12 bg-surface-raised/85 text-ink transition-colors hover:bg-primary/20 hover:border-primary-hover/40"
+              type="button"
+              aria-label="Toggle instrument kit"
+              aria-expanded="true"
+              aria-controls="item-drawer"
+            >
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true">
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+              <span id="armed-piece-chip" class="is-hidden inline-flex items-center gap-1.5 pr-0.5 text-[12px] font-semibold text-ink max-w-[96px] sm:max-w-[120px]">
+                <span id="armed-piece-icon" class="inline-flex items-center justify-center shrink-0" aria-hidden="true"></span>
+                <span id="armed-piece-name" class="truncate">Bouncy Ball</span>
+              </span>
+            </button>
+            <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" class="text-primary-hover shrink-0" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              <h1 class="m-0 text-[18px] sm:text-[20px] font-bold tracking-[-0.02em] leading-none text-ink truncate">
+                Jolt Chime
+              </h1>
             </div>
-          </form>
-          <p id="custom-status" class="custom-status is-hidden" role="status" aria-live="polite"></p>
-          <p class="controls-hint">
-            Left-click: Spawn / Grab · Scroll: Zoom · Space: Quick Drop · M: Notes On/Off · [ / ]: Switch Course
-          </p>
-        </div>
-      </aside>
+          </div>
 
-      <div id="selection-pill" class="selection-pill is-hidden" role="region" aria-label="Selected obstacle actions">
-        <span id="selection-name" class="selection-name">Chime Ramp</span>
-        <div class="pitch-stepper" role="group" aria-label="Obstacle pitch">
-          <button id="pitch-down-btn" class="step-btn" type="button" title="Lower note (-)">-</button>
-          <span id="selection-note" class="selection-note">C4</span>
-          <button id="pitch-up-btn" class="step-btn" type="button" title="Raise note (+)">+</button>
+          <div class="order-3 sm:order-2 flex items-center gap-1 p-1 bg-bg-deep/75 rounded-lg" role="group" aria-label="Interaction mode">
+            <button
+              id="tool-spawn-btn"
+              class="tool-btn is-active touch-target inline-flex items-center gap-1 sm:gap-1.5 h-9 px-2 sm:px-3 border border-transparent rounded-md bg-transparent text-muted text-[13px] font-semibold transition-colors hover:text-ink hover:bg-white/6"
+              type="button"
+              aria-pressed="true"
+              title="Spawn selected item (Shortcut: 1)"
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <line x1="12" y1="8" x2="12" y2="16" />
+                <line x1="8" y1="12" x2="16" y2="12" />
+              </svg>
+              <span>Spawn</span>
+              <kbd class="kbd-hint px-1.5 py-0.5 rounded text-[12px] font-mono bg-[#11100e] border border-white/15 text-ink">1</kbd>
+            </button>
+
+            <button
+              id="tool-select-btn"
+              class="tool-btn touch-target inline-flex items-center gap-1 sm:gap-1.5 h-9 px-2 sm:px-3 border border-transparent rounded-md bg-transparent text-muted text-[13px] font-semibold transition-colors hover:text-ink hover:bg-white/6"
+              type="button"
+              aria-pressed="false"
+              title="Pick up, drag, and tune objects (Shortcut: 2)"
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 3l14 9-6.5 1.5L10 20 5 3z" />
+              </svg>
+              <span>Select<span class="hidden min-[430px]:inline"> / Grab</span></span>
+              <kbd class="kbd-hint px-1.5 py-0.5 rounded text-[12px] font-mono bg-[#11100e] border border-white/15 text-ink">2</kbd>
+            </button>
+          </div>
+
+          <div class="order-4 sm:order-3 flex items-center gap-1.5 sm:gap-2">
+            <div class="inline-flex items-center gap-1.5 sm:gap-2 h-9 px-2 sm:px-2.5 rounded-lg bg-bg-deep/65 font-mono tabular-nums" title="Last sounded note and active toys">
+              <span id="note-dot" class="w-2 h-2 rounded-full bg-primary-hover" aria-hidden="true"></span>
+              <span class="hidden sm:inline text-[12px] tracking-[0.04em] text-muted">NOTE</span>
+              <span id="note-readout" class="text-[13px] font-bold min-w-[24px] text-right text-ink">--</span>
+              <span class="hidden sm:inline-block w-px h-4 bg-white/12" aria-hidden="true"></span>
+              <span class="hidden sm:inline text-[12px] tracking-[0.04em] text-muted">ACTIVE</span>
+              <span id="active-count" class="hidden sm:inline text-[13px] font-bold min-w-[20px] text-right text-ink">0</span>
+            </div>
+
+            <div class="inline-flex items-center gap-1" role="group" aria-label="History actions">
+              <button
+                id="undo-btn"
+                class="pill-btn touch-target inline-flex items-center justify-center w-9 h-9 rounded-lg border border-white/12 bg-surface-raised text-ink transition-colors hover:border-white/25 disabled:opacity-35 disabled:cursor-not-allowed"
+                type="button"
+                aria-label="Undo"
+                title="Nothing to undo (Ctrl+Z)"
+                disabled
+              >
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 14L4 9l5-5" />
+                  <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+                </svg>
+              </button>
+              <button
+                id="redo-btn"
+                class="pill-btn touch-target inline-flex items-center justify-center w-9 h-9 rounded-lg border border-white/12 bg-surface-raised text-ink transition-colors hover:border-white/25 disabled:opacity-35 disabled:cursor-not-allowed"
+                type="button"
+                aria-label="Redo"
+                title="Nothing to redo (Ctrl+Shift+Z)"
+                disabled
+              >
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M15 14l5-5-5-5" />
+                  <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="order-2 sm:order-4 flex items-center">
+            <button
+              id="audio-toggle-btn"
+              class="pill-btn is-audio-locked touch-target inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-lg border border-white/12 bg-surface-raised text-ink text-[13px] font-semibold transition-colors hover:border-white/25"
+              type="button"
+              aria-pressed="false"
+              title="Toggle musical notes (Shortcut: M)"
+            >
+              <svg id="audio-icon-on" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+              </svg>
+              <svg id="audio-icon-off" class="is-hidden" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <line x1="23" y1="9" x2="17" y2="15" />
+                <line x1="17" y1="9" x2="23" y2="15" />
+              </svg>
+              <span id="audio-label">Sound</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="relative min-h-0 flex items-stretch gap-3 pointer-events-none">
+          <aside
+            id="item-drawer"
+            class="item-drawer pointer-events-auto w-[256px] max-w-[calc(100vw-24px)] max-h-full self-start flex flex-col gap-2.5 p-3 bg-surface-solid/95 max-[959px]:bg-surface-solid border border-white/10 rounded-xl shadow-[0_12px_32px_rgba(0,0,0,0.45)] overflow-y-auto max-[959px]:absolute max-[959px]:top-0 max-[959px]:left-0 max-[959px]:z-30 max-[959px]:max-h-full"
+            aria-label="Instrument kit"
+          >
+            <div class="flex items-start justify-between gap-2 pb-2 border-b border-white/10">
+              <div class="flex flex-col gap-0.5 min-w-0">
+                <h2 class="m-0 text-[15px] font-bold text-ink leading-tight">Instrument Kit</h2>
+                <p id="drawer-subtitle" class="m-0 text-[12px] text-muted">Pick a piece, tap the stage</p>
+              </div>
+              <button
+                id="drawer-close-btn"
+                type="button"
+                class="min-[960px]:hidden touch-target w-8 h-8 inline-flex items-center justify-center shrink-0 rounded-lg text-muted hover:text-ink hover:bg-white/8 text-[18px] leading-none"
+                aria-label="Close instrument kit"
+              >
+                ×
+              </button>
+            </div>
+
+            <div
+              id="kit-tablist"
+              class="grid grid-cols-2 gap-1 p-1 rounded-lg bg-bg-deep/75"
+              role="tablist"
+              aria-label="Kit category"
+            >
+              <button
+                id="tab-toys-btn"
+                class="tab-btn is-active touch-target h-8 rounded-md border border-transparent text-[12px] font-semibold text-muted transition-colors hover:text-ink"
+                type="button"
+                role="tab"
+                tabindex="0"
+                aria-selected="true"
+                aria-controls="toys-panel"
+              >
+                Toys (5)
+              </button>
+              <button
+                id="tab-obstacles-btn"
+                class="tab-btn touch-target h-8 rounded-md border border-transparent text-[12px] font-semibold text-muted transition-colors hover:text-ink"
+                type="button"
+                role="tab"
+                tabindex="-1"
+                aria-selected="false"
+                aria-controls="obstacles-panel"
+              >
+                Build (4)
+              </button>
+            </div>
+
+            <section id="toys-panel" class="flex flex-col gap-2" role="tabpanel" aria-labelledby="tab-toys-btn">
+              <h3 class="sr-only">Dynamic physics toys</h3>
+              <div id="toys-list" class="flex flex-col gap-1.5" role="group" aria-label="Dynamic physics toys"></div>
+            </section>
+
+            <section id="obstacles-panel" class="is-hidden flex flex-col gap-2" role="tabpanel" aria-labelledby="tab-obstacles-btn">
+              <h3 class="sr-only">Placeable stage obstacles</h3>
+              <div id="obstacles-list" class="flex flex-col gap-1.5" role="group" aria-label="Placeable stage obstacles"></div>
+              <p class="m-0 pt-1 text-[12px] text-muted">
+                Place then drag, pitch, or rotate.<span class="kbd-hint"> Press R before placing.</span>
+              </p>
+            </section>
+          </aside>
+
+          <div class="relative flex-1 min-w-0 min-h-0 flex flex-col items-center justify-between py-1 pointer-events-none">
+            <button
+              id="audio-unlock-banner"
+              type="button"
+              class="hidden sm:inline-flex pointer-events-auto items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-solid/94 border border-primary-hover/45 text-[12px] font-semibold text-amber-200 shadow-[0_6px_18px_rgba(0,0,0,0.38)] hover:bg-surface-raised transition-colors"
+            >
+              <span class="w-2 h-2 rounded-full bg-primary-hover" aria-hidden="true"></span>
+              <span>Click or tap stage to unlock sound</span>
+            </button>
+
+            <div class="mt-auto flex flex-col items-center gap-2 max-w-full">
+              <div
+                id="undo-toast"
+                class="is-hidden pointer-events-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-solid/96 border border-white/15 text-[13px] text-ink shadow-[0_8px_24px_rgba(0,0,0,0.48)]"
+                role="status"
+                aria-live="polite"
+              >
+                <span id="undo-toast-msg">Stage updated</span>
+                <button
+                  id="undo-toast-btn"
+                  type="button"
+                  class="touch-target px-2.5 py-1 rounded-md bg-primary text-[#11100e] text-[12px] font-bold hover:bg-primary-hover transition-colors"
+                >
+                  Undo
+                </button>
+                <button
+                  id="undo-toast-close"
+                  type="button"
+                  class="touch-target w-7 h-7 inline-flex items-center justify-center rounded-md text-muted hover:text-ink hover:bg-white/8 text-[14px]"
+                  aria-label="Dismiss notice"
+                >
+                  ×
+                </button>
+              </div>
+
+              <div
+                id="selection-pill"
+                class="is-hidden pointer-events-auto flex items-center justify-center flex-wrap gap-2 px-3 py-2 max-w-full bg-surface-solid/95 border border-accent/45 rounded-xl shadow-[0_10px_28px_rgba(0,0,0,0.48)]"
+                role="region"
+                aria-label="Selected obstacle actions"
+              >
+                <span id="selection-name" class="text-[13px] font-bold text-emerald-200">Chime Ramp</span>
+                <div class="inline-flex items-center gap-1 bg-bg-deep/75 rounded-lg p-0.5" role="group" aria-label="Obstacle pitch">
+                  <button
+                    id="pitch-down-btn"
+                    class="touch-target inline-flex items-center justify-center w-8 h-8 rounded-md bg-white/8 text-ink text-[15px] font-bold transition-colors hover:bg-primary hover:text-[#11100e]"
+                    type="button"
+                    aria-label="Lower obstacle pitch"
+                    title="Lower pitch (-)"
+                  >
+                    -
+                  </button>
+                  <span id="selection-note" class="font-mono min-w-[32px] text-center text-[13px] font-bold text-ink">C4</span>
+                  <button
+                    id="pitch-up-btn"
+                    class="touch-target inline-flex items-center justify-center w-8 h-8 rounded-md bg-white/8 text-ink text-[15px] font-bold transition-colors hover:bg-primary hover:text-[#11100e]"
+                    type="button"
+                    aria-label="Raise obstacle pitch"
+                    title="Raise pitch (+)"
+                  >
+                    +
+                  </button>
+                </div>
+                <button
+                  id="rotate-selected-btn"
+                  class="pill-btn touch-target inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-white/12 bg-surface-raised text-ink text-[12px] font-semibold transition-colors hover:border-white/25"
+                  type="button"
+                  title="Rotate 15 degrees (R)"
+                >
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="23 4 23 10 17 10" />
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                  </svg>
+                  <span id="rotate-selected-label">Rotate<span class="kbd-hint"> (R)</span></span>
+                </button>
+                <button
+                  id="delete-selected-btn"
+                  class="pill-btn touch-target inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-danger/40 bg-danger/15 text-rose-200 text-[12px] font-semibold transition-colors hover:bg-danger/30 hover:border-danger/65"
+                  type="button"
+                  title="Delete obstacle (Del)"
+                >
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="3 6 5 6 21 6" />
+                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                    <path d="M10 11v6M14 11v6" />
+                  </svg>
+                  <span>Delete</span>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
-        <button id="rotate-selected-btn" class="pill-btn" type="button" title="Rotate 15 degrees (R)">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="23 4 23 10 17 10" />
-            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-          </svg>
-          <span id="rotate-selected-label">Rotate (R)</span>
-        </button>
-        <button id="delete-selected-btn" class="pill-btn is-danger" type="button" title="Delete obstacle (Del)">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="3 6 5 6 21 6" />
-            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-            <path d="M10 11v6M14 11v6" />
-          </svg>
-          <span>Delete</span>
-        </button>
+
+        <footer
+          id="hud-footer"
+          class="relative pointer-events-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 px-2.5 py-1.5 sm:px-3 sm:py-2 bg-surface-solid/94 border border-white/10 rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.42)]"
+          role="region"
+          aria-label="Course, music, physics, and stage controls"
+        >
+          <div class="flex flex-col sm:flex-row sm:items-center flex-wrap gap-1.5 sm:gap-2 w-full sm:w-auto">
+            <div class="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+              <label class="relative flex items-center gap-2 flex-1 min-w-0 sm:flex-initial">
+                <span class="hidden sm:inline text-[12px] font-medium text-muted whitespace-nowrap">Course</span>
+                <span class="select-shell touch-target relative inline-flex items-center justify-between gap-2 w-full sm:w-auto h-9 pl-3 pr-2.5 rounded-lg border border-white/12 bg-surface-raised text-ink text-[13px] font-semibold transition-colors hover:border-white/25">
+                  <span id="course-select-display" class="truncate leading-none">Chime Cascade</span>
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-muted" aria-hidden="true">
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                  <select
+                    id="course-select"
+                    aria-label="Course preset"
+                    class="absolute inset-0 w-full h-full opacity-0 cursor-pointer bg-surface-solid text-ink text-[13px]"
+                  ></select>
+                </span>
+              </label>
+
+              <label class="relative flex items-center gap-2 flex-1 min-w-0 sm:flex-initial">
+                <span class="hidden sm:inline text-[12px] font-medium text-muted whitespace-nowrap">Scale</span>
+                <span id="scale-select-shell" class="select-shell touch-target relative inline-flex items-center justify-between gap-2 w-full sm:w-auto h-9 pl-3 pr-2.5 rounded-lg border border-white/12 bg-surface-raised text-ink text-[13px] font-semibold transition-opacity transition-colors hover:border-white/25">
+                  <span id="scale-select-display" class="truncate leading-none">Pentatonic · Bright</span>
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-muted" aria-hidden="true">
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                  <select
+                    id="scale-select"
+                    aria-label="Musical scale"
+                    class="absolute inset-0 w-full h-full opacity-0 cursor-pointer bg-surface-solid text-ink text-[13px]"
+                  >
+                    <option value="pentatonic">Pentatonic · Bright</option>
+                    <option value="lydian">Lydian · Dreamy</option>
+                    <option value="hirajoshi">Hirajoshi · Zen</option>
+                    <option value="minor">Minor · Moody</option>
+                  </select>
+                </span>
+              </label>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+              <button id="rain-btn" class="pill-btn touch-target flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-white/12 bg-surface-raised text-ink text-[13px] font-semibold transition-colors hover:border-white/25" type="button" aria-pressed="false">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M16 13v8M8 13v8M12 15v8M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25" />
+                </svg>
+                <span>Auto-Rain</span>
+              </button>
+
+              <button
+                id="mobile-more-btn"
+                class="pill-btn sm:hidden touch-target flex-1 justify-center inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-white/12 bg-surface-raised text-ink text-[13px] font-semibold transition-colors hover:border-white/25"
+                type="button"
+                aria-expanded="false"
+                aria-controls="footer-secondary-actions"
+              >
+                <span>More</span>
+              </button>
+            </div>
+          </div>
+
+          <div
+            id="footer-secondary-actions"
+            class="footer-secondary hidden sm:flex items-center flex-wrap gap-2"
+          >
+            <div>
+              <button
+                id="stage-menu-btn"
+                class="pill-btn touch-target inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-white/12 bg-surface-raised text-ink text-[13px] font-semibold transition-colors hover:border-white/25"
+                type="button"
+                aria-expanded="false"
+                aria-controls="stage-popover"
+              >
+                <span>Save / Share</span>
+              </button>
+
+              <div
+                id="stage-popover"
+                class="is-hidden absolute bottom-[calc(100%+10px)] left-0 z-30 w-[330px] max-w-[calc(100vw-16px)] p-3.5 rounded-xl bg-surface-solid border border-white/15 shadow-[0_16px_40px_rgba(0,0,0,0.55)] flex flex-col gap-2.5"
+                role="dialog"
+                aria-label="Stage persistence and share codes"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[13px] font-bold text-ink">Save &amp; Share Stage</span>
+                  <button
+                    id="stage-popover-close"
+                    type="button"
+                    class="touch-target w-7 h-7 inline-flex items-center justify-center rounded-md text-muted hover:text-ink hover:bg-white/8 text-[14px]"
+                    aria-label="Close stage menu"
+                  >
+                    ×
+                  </button>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5" role="group" aria-label="Custom stage persistence">
+                  <button id="save-course-btn" class="touch-target h-9 px-2 rounded-lg border border-white/12 bg-surface-raised text-ink text-[12px] font-semibold transition-colors hover:border-primary-hover/50" type="button">Save</button>
+                  <button id="export-course-btn" class="touch-target h-9 px-2 rounded-lg border border-white/12 bg-surface-raised text-ink text-[12px] font-semibold transition-colors hover:border-primary-hover/50" type="button">Export</button>
+                  <button id="import-course-btn" class="touch-target h-9 px-2 rounded-lg border border-white/12 bg-surface-raised text-ink text-[12px] font-semibold transition-colors hover:border-primary-hover/50" type="button">Import</button>
+                </div>
+                <button
+                  id="delete-course-btn"
+                  class="is-hidden pill-btn touch-target w-full h-9 px-3 rounded-lg border border-danger/45 bg-danger/15 text-rose-200 text-[12px] font-semibold truncate transition-colors hover:bg-danger/30 hover:border-danger/70"
+                  type="button"
+                >
+                  Delete Course
+                </button>
+                <form id="save-course-form" class="is-hidden flex items-center gap-1.5">
+                  <input
+                    id="save-course-name"
+                    class="flex-1 min-w-0 h-9 px-2.5 rounded-lg border border-white/20 bg-bg-deep text-ink text-[13px]"
+                    type="text"
+                    maxlength="40"
+                    placeholder="Course name..."
+                    aria-label="Custom course name"
+                  />
+                  <button class="touch-target h-9 px-3 rounded-lg bg-primary text-[#11100e] text-[12px] font-bold transition-colors hover:bg-primary-hover" type="submit">OK</button>
+                  <button id="save-course-cancel" class="touch-target h-9 px-3 rounded-lg border border-white/12 bg-surface-raised text-ink text-[12px] font-semibold transition-colors hover:bg-white/10" type="button">Cancel</button>
+                </form>
+                <form id="code-panel" class="is-hidden flex flex-col gap-2">
+                  <textarea
+                    id="course-code-input"
+                    class="w-full min-h-[72px] max-h-[120px] resize-y px-2.5 py-2 rounded-lg border border-white/20 bg-bg-deep text-ink font-mono text-[12px] leading-snug break-all"
+                    rows="3"
+                    spellcheck="false"
+                    placeholder="Paste JC1-... share code here"
+                    aria-label="Course share code"
+                  ></textarea>
+                  <div class="flex gap-1.5">
+                    <button id="code-action-btn" class="touch-target flex-1 h-9 px-3 rounded-lg bg-primary text-[#11100e] text-[12px] font-bold transition-colors hover:bg-primary-hover" type="submit">Load</button>
+                    <button id="code-close-btn" class="touch-target flex-1 h-9 px-3 rounded-lg border border-white/12 bg-surface-raised text-ink text-[12px] font-semibold transition-colors hover:bg-white/10" type="button">Close</button>
+                  </div>
+                </form>
+                <p id="custom-status" class="custom-status is-hidden m-0 text-[12px] text-emerald-200 leading-snug" role="status" aria-live="polite"></p>
+              </div>
+            </div>
+
+            <div>
+              <button
+                id="physics-menu-btn"
+                class="pill-btn touch-target inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-white/12 bg-surface-raised text-ink text-[13px] font-semibold transition-colors hover:border-white/25"
+                type="button"
+                aria-expanded="false"
+                aria-controls="physics-popover"
+              >
+                <span>Physics</span>
+              </button>
+
+              <div
+                id="physics-popover"
+                class="is-hidden absolute bottom-[calc(100%+10px)] left-0 z-30 w-[272px] max-w-[calc(100vw-16px)] p-3.5 rounded-xl bg-surface-solid border border-white/15 shadow-[0_16px_40px_rgba(0,0,0,0.55)] flex flex-col gap-3"
+                role="dialog"
+                aria-label="Physics feel settings"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[13px] font-bold text-ink">Physics Feel</span>
+                  <div class="flex items-center gap-1.5">
+                    <button
+                      id="physics-reset-btn"
+                      type="button"
+                      class="px-2 py-1 rounded-md text-[12px] font-semibold text-amber-200 hover:text-amber-100 hover:bg-white/8 transition-colors"
+                    >
+                      Reset defaults
+                    </button>
+                    <button
+                      id="physics-popover-close"
+                      type="button"
+                      class="touch-target w-7 h-7 inline-flex items-center justify-center rounded-md text-muted hover:text-ink hover:bg-white/8 text-[14px]"
+                      aria-label="Close physics menu"
+                    >
+                      ×
+                    </button>
+                  </div>
+                </div>
+                <label class="flex flex-col gap-1.5">
+                  <span class="flex items-center justify-between text-[12px] text-muted">
+                    <span>Gravity</span>
+                    <strong id="gravity-value" class="font-mono text-ink text-[13px]">14.0</strong>
+                  </span>
+                  <input
+                    id="gravity-slider"
+                    class="w-full accent-primary cursor-pointer"
+                    type="range"
+                    min="0"
+                    max="25"
+                    step="0.5"
+                    value="14"
+                  />
+                  <span class="flex justify-between text-[12px] text-muted">
+                    <span>Floaty</span>
+                    <span>Heavy</span>
+                  </span>
+                </label>
+                <label class="flex flex-col gap-1.5">
+                  <span class="flex items-center justify-between text-[12px] text-muted">
+                    <span>Bounce</span>
+                    <strong id="bounce-value" class="font-mono text-ink text-[13px]">85%</strong>
+                  </span>
+                  <input
+                    id="bounce-slider"
+                    class="w-full accent-primary cursor-pointer"
+                    type="range"
+                    min="0.30"
+                    max="0.98"
+                    step="0.01"
+                    value="0.85"
+                  />
+                  <span class="flex justify-between text-[12px] text-muted">
+                    <span>Soft</span>
+                    <span>Super</span>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <button id="clear-toys-btn" class="pill-btn touch-target inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-white/12 bg-surface-raised text-ink text-[13px] font-semibold transition-colors hover:border-white/25" type="button">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <line x1="9" y1="9" x2="15" y2="15" />
+                <line x1="15" y1="9" x2="9" y2="15" />
+              </svg>
+              <span>Clear Toys</span>
+            </button>
+
+            <button id="reset-stage-btn" class="pill-btn touch-target inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-danger/40 bg-danger/14 text-rose-200 text-[13px] font-semibold transition-colors hover:bg-danger/28 hover:border-danger/70" type="button">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                <polyline points="3 3 3 8 8 8" />
+              </svg>
+              <span id="reset-stage-label">Reset Stage</span>
+            </button>
+
+            <div>
+              <button
+                id="help-btn"
+                class="pill-btn touch-target inline-flex items-center justify-center w-9 h-9 rounded-lg border border-white/12 bg-surface-raised text-ink text-[13px] font-bold transition-colors hover:border-white/25"
+                type="button"
+                aria-label="Controls help"
+                aria-expanded="false"
+                aria-controls="help-popover"
+                title="Controls and shortcuts"
+              >
+                ?
+              </button>
+
+              <div
+                id="help-popover"
+                class="is-hidden absolute bottom-[calc(100%+10px)] right-0 z-30 w-[300px] max-w-[calc(100vw-16px)] p-3.5 rounded-xl bg-surface-solid border border-white/15 shadow-[0_16px_40px_rgba(0,0,0,0.55)] flex flex-col gap-2 text-[12px] text-muted"
+                role="dialog"
+                aria-label="Controls and shortcuts"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[13px] font-bold text-ink">Controls</span>
+                  <button
+                    id="help-popover-close"
+                    type="button"
+                    class="touch-target w-7 h-7 inline-flex items-center justify-center rounded-md text-muted hover:text-ink hover:bg-white/8 text-[14px]"
+                    aria-label="Close help"
+                  >
+                    ×
+                  </button>
+                </div>
+                <p class="m-0 leading-relaxed">Click or hold above the stage to drop toys. Use <strong class="text-ink">Select / Grab</strong> to fling balls or drag, pitch-tune, and rotate obstacles.</p>
+                <div class="flex flex-col gap-1 pt-1 border-t border-white/10 font-mono text-[12px]">
+                  <div><span class="text-ink">1 / 2</span> · Spawn / Select mode</div>
+                  <div><span class="text-ink">Space</span> · Quick drop · <span class="text-ink">M</span> · Sound</div>
+                  <div><span class="text-ink">R / + / - / Del</span> · Rotate, pitch, delete</div>
+                  <div><span class="text-ink">N / Shift+N</span> · Cycle obstacle</div>
+                  <div><span class="text-ink">Arrows / Shift</span> · Nudge obstacle</div>
+                  <div><span class="text-ink">Ctrl+Z / Shift+Z</span> · Undo &amp; Redo</div>
+                  <div><span class="text-ink">[ / ] / Scroll / Esc</span> · Course, zoom, close</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </footer>
       </div>
-
-      <footer class="hud-bottomdock" role="region" aria-label="Physics and music controls">
-        <label class="dock-control">
-          <span class="dock-label">COURSE</span>
-          <select id="course-select" class="dock-select"></select>
-        </label>
-
-        <label class="dock-control">
-          <span class="dock-label">SCALE</span>
-          <select id="scale-select" class="dock-select">
-            <option value="pentatonic">Pentatonic</option>
-            <option value="lydian">Lydian</option>
-            <option value="hirajoshi">Hirajoshi</option>
-            <option value="minor">Minor</option>
-            <option value="off">Off (No Notes)</option>
-          </select>
-        </label>
-
-        <label class="dock-control dock-slider-wrap">
-          <span class="dock-label">GRAVITY <strong id="gravity-value">-14.0</strong></span>
-          <input
-            id="gravity-slider"
-            class="dock-slider"
-            type="range"
-            min="-25"
-            max="0"
-            step="0.5"
-            value="-14"
-          />
-        </label>
-
-        <label class="dock-control dock-slider-wrap">
-          <span class="dock-label">BOUNCE <strong id="bounce-value">0.85</strong></span>
-          <input
-            id="bounce-slider"
-            class="dock-slider"
-            type="range"
-            min="0.30"
-            max="0.98"
-            step="0.02"
-            value="0.85"
-          />
-        </label>
-
-        <div class="dock-actions">
-          <button id="rain-btn" class="pill-btn" type="button" aria-pressed="false">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M16 13v8M8 13v8M12 15v8M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25" />
-            </svg>
-            <span>Auto-Rain</span>
-          </button>
-
-          <button id="clear-toys-btn" class="pill-btn" type="button">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" />
-              <line x1="9" y1="9" x2="15" y2="15" />
-              <line x1="15" y1="9" x2="9" y2="15" />
-            </svg>
-            <span>Clear Toys</span>
-          </button>
-
-          <button id="reset-stage-btn" class="pill-btn is-danger" type="button">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-              <polyline points="3 3 3 8 8 8" />
-            </svg>
-            <span>Reset Stage</span>
-          </button>
-        </div>
-      </footer>
     </div>
 
     <script type="module" src="/src/main.ts"></script>
